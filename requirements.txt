@@ -1,0 +1,16 @@
+pandas
+numpy
+scipy
+requests
+tqdm
+Pillow
+matplotlib
+scikit-image
+scikit-learn
+networkx
+torch
+torchvision
+timm
+openslide-python
+tiatoolbox
+openslide-bin
