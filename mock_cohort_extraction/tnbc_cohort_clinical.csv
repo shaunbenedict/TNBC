@@ -1,0 +1,5 @@
+patient_id,gender,age,stage,survival_status,survival_months,source_study,er_status,pr_status,her2_status,is_tnbc
+CPT0001,FEMALE,48,Stage I,LIVING,45.2,CPTAC-Breast,Negative,Negative,Negative,True
+CPT0002,FEMALE,61,Stage I,LIVING,52.8,CPTAC-Breast,Negative,Negative,Negative,True
+TCGA-AA-0001,FEMALE,45,Stage II,LIVING,120.5,TCGA-BRCA,Negative,Negative,Negative,True
+TCGA-AA-0002,FEMALE,54,Stage III,DECEASED,24.3,TCGA-BRCA,Negative,Negative,Negative,True

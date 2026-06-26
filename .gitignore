@@ -3,3 +3,9 @@ data/
 .vscode/
 .venv/
 __pycache__/
+tests/
+mock_output/
+mock_data/
+mock_cohort_extraction/
+scratch/
+.DS_Store

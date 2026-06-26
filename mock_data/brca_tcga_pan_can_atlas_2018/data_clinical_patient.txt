@@ -1,0 +1,10 @@
+#Patient Identifier	Sex	Diagnosis Age	Neoplasm Disease Stage American Joint Committee on Cancer Code	Overall Survival Status	Overall Survival (Months)
+#Identifier	Sex	Age	Stage	Status	Months
+#STRING	STRING	NUMBER	STRING	STRING	NUMBER~
+#1	1	1	1	1	1
+PATIENT_ID	SEX	AGE	AJCC_PATHOLOGIC_TUMOR_STAGE	OS_STATUS	OS_MONTHS
+TCGA-AA-0001	Female	45	STAGE IIA	0:LIVING	120.5
+TCGA-AA-0002	Female	54	STAGE IIIB	1:DECEASED	24.3
+TCGA-AA-0003	Female	62	STAGE IA	0:LIVING	88.1
+TCGA-AA-0004	Male	70	STAGE IV	1:DECEASED	12.2
+TCGA-AA-0005	Male	58	STAGE IIB	0:LIVING	45.0

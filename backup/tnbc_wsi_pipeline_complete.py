@@ -23,12 +23,12 @@ import pandas as pd
 import requests
 from PIL import Image
 from scipy.stats import mannwhitneyu, pearsonr, spearmanr
-from sklearn.cluster import KMeans
 from sklearn.metrics import accuracy_score, classification_report, roc_auc_score
 from sklearn.model_selection import train_test_split
+from sklearn.neighbors import NearestNeighbors
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
-from skimage import color
+from skimage import color, measure
 from tqdm.auto import tqdm
 from xgboost import XGBClassifier
 
@@ -98,11 +98,11 @@ CONFIG = {
     "xgb_random_state": 42,
     "patchpredictor_batch_size": 4,
     "patchpredictor_num_loader_workers": 0,
-    "patchpredictor_model_name": "resnet18-kather100k",
-    "patchpredictor_fallback_model_name": "resnet50-kather100k",
     "patchpredictor_init_retries": 3,
     "patchpredictor_retry_delay_sec": 5,
-    "patchpredictor_weights_path": None,
+    "patchpredictor_pretrained_model": "resnet18-kather100k",
+    "patchpredictor_fallback_model": "resnet50-kather100k",
+    "patchpredictor_weights_path": Path("output/models/resnet50-kather100k-hf.bin"),
     "use_tissue_filter": True,
     "tissue_gray_threshold": 0.85,
     "min_tissue_fraction_filter": 0.05,
@@ -650,115 +650,104 @@ def _is_readable_image(patch_path: Path) -> bool:
         return False
 
 
-def _extract_patch_xy(patch_path: Path) -> Optional[tuple[int, int]]:
-    """Parse x/y coordinates from patch filename pattern: patch_x{X}_y{Y}_*.png."""
-    m = re.search(r"_x(\d+)_y(\d+)_|^patch_x(\d+)_y(\d+)_", patch_path.stem)
-    if not m:
-        return None
-    nums = [g for g in m.groups() if g is not None]
-    if len(nums) < 2:
-        return None
-    return int(nums[0]), int(nums[1])
+def _extract_histology_proxies(rgb: np.ndarray) -> dict[str, float]:
+    """Estimate nuclei-driven proxies from H&E image content.
 
+    These are weak proxies intended for ranking/comparison when dedicated
+    Ki67/mitosis/nuclear grading models are not available.
+    """
+    try:
+        # Downsample to bound runtime on large patches.
+        h, w = rgb.shape[:2]
+        max_side = max(h, w)
+        if max_side > 512:
+            scale = 512.0 / float(max_side)
+            new_w = max(32, int(round(w * scale)))
+            new_h = max(32, int(round(h * scale)))
+            rgb_small = np.asarray(Image.fromarray(rgb).resize((new_w, new_h), Image.BILINEAR))
+        else:
+            rgb_small = rgb
 
-def _compute_til_density_proxy(
-    patch_paths: list[Path],
-    labels: list[str],
-) -> float:
-    """Estimate TIL density as stromal-tumor interface density on patch grid."""
-    if not patch_paths or len(patch_paths) != len(labels):
-        return float("nan")
+        gray = color.rgb2gray(rgb_small)
+        tissue_mask = gray < 0.90
+        if tissue_mask.sum() < 32:
+            return {
+                "ki67_index": np.nan,
+                "mitotic_count": np.nan,
+                "spatial_arrangement": np.nan,
+                "nuclear_atypia": np.nan,
+            }
 
-    coord_to_label: dict[tuple[int, int], str] = {}
-    for p, lbl in zip(patch_paths, labels):
-        xy = _extract_patch_xy(p)
-        if xy is not None:
-            coord_to_label[xy] = lbl
+        hed = color.rgb2hed(rgb_small)
+        h_chan = hed[:, :, 0]
+        h_tissue = h_chan[tissue_mask]
+        if h_tissue.size < 32:
+            return {
+                "ki67_index": np.nan,
+                "mitotic_count": np.nan,
+                "spatial_arrangement": np.nan,
+                "nuclear_atypia": np.nan,
+            }
 
-    if len(coord_to_label) < 2:
-        return float("nan")
+        nuc_thresh = float(np.percentile(h_tissue, 75))
+        nuclei_mask = (h_chan >= nuc_thresh) & tissue_mask
 
-    unique_x = sorted({xy[0] for xy in coord_to_label})
-    unique_y = sorted({xy[1] for xy in coord_to_label})
-    if len(unique_x) < 2 or len(unique_y) < 2:
-        return float("nan")
+        lbl = measure.label(nuclei_mask, connectivity=2)
+        props = measure.regionprops(lbl, intensity_image=h_chan)
+        valid = [r for r in props if 6 <= r.area <= 500]
 
-    dx = min(np.diff(unique_x)) if len(unique_x) > 1 else 0
-    dy = min(np.diff(unique_y)) if len(unique_y) > 1 else 0
-    if dx <= 0 or dy <= 0:
-        return float("nan")
+        if not valid:
+            return {
+                "ki67_index": np.nan,
+                "mitotic_count": 0.0,
+                "spatial_arrangement": np.nan,
+                "nuclear_atypia": np.nan,
+            }
 
-    stromal_interface = 0
-    stromal_total = 0
-    for (x, y), lbl in coord_to_label.items():
-        if lbl != "STR":
-            continue
-        stromal_total += 1
-        has_tumor_neighbor = False
-        for ox in (-dx, 0, dx):
-            for oy in (-dy, 0, dy):
-                if ox == 0 and oy == 0:
-                    continue
-                n_lbl = coord_to_label.get((x + ox, y + oy))
-                if n_lbl == "TUM":
-                    has_tumor_neighbor = True
-                    break
-            if has_tumor_neighbor:
-                break
-        if has_tumor_neighbor:
-            stromal_interface += 1
+        intens = np.array([float(r.mean_intensity) for r in valid], dtype=float)
+        if intens.size >= 3:
+            ki67_cut = float(np.percentile(intens, 85))
+            ki67_index = float((intens >= ki67_cut).mean())
+        else:
+            ki67_index = np.nan
 
-    if stromal_total == 0:
-        return 0.0
-    return float(stromal_interface / stromal_total)
+        mitotic_like = [
+            r
+            for r in valid
+            if 8 <= r.area <= 80 and r.eccentricity <= 0.90 and r.solidity >= 0.80
+        ]
+        mitotic_count = float(len(mitotic_like))
 
+        areas = np.array([float(r.area) for r in valid], dtype=float)
+        perims = np.array([float(max(r.perimeter, 1e-6)) for r in valid], dtype=float)
+        area_cv = float(np.std(areas) / (np.mean(areas) + 1e-6))
+        circularity_irregularity = float(np.mean((perims**2) / (4.0 * np.pi * areas + 1e-6) - 1.0))
+        nuclear_atypia = area_cv + circularity_irregularity
 
-def _compute_spatial_arrangement_score(
-    patch_paths: list[Path],
-    labels: list[str],
-) -> float:
-    """Compute local tumor-stroma mixing score from neighboring patch-label pairs."""
-    if not patch_paths or len(patch_paths) != len(labels):
-        return float("nan")
+        centroids = np.array([r.centroid for r in valid], dtype=float)
+        if centroids.shape[0] >= 3:
+            nbrs = NearestNeighbors(n_neighbors=2)
+            nbrs.fit(centroids)
+            dists, _ = nbrs.kneighbors(centroids)
+            nn = dists[:, 1]
+            spatial_arrangement = float(np.std(nn) / (np.mean(nn) + 1e-6))
+        else:
+            spatial_arrangement = np.nan
 
-    coord_to_label: dict[tuple[int, int], str] = {}
-    for p, lbl in zip(patch_paths, labels):
-        xy = _extract_patch_xy(p)
-        if xy is not None:
-            coord_to_label[xy] = lbl
-
-    if len(coord_to_label) < 2:
-        return float("nan")
-
-    unique_x = sorted({xy[0] for xy in coord_to_label})
-    unique_y = sorted({xy[1] for xy in coord_to_label})
-    if len(unique_x) < 2 and len(unique_y) < 2:
-        return float("nan")
-
-    dx = min(np.diff(unique_x)) if len(unique_x) > 1 else 0
-    dy = min(np.diff(unique_y)) if len(unique_y) > 1 else 0
-    neighbors = []
-    if dx > 0:
-        neighbors.append((dx, 0))
-    if dy > 0:
-        neighbors.append((0, dy))
-    if not neighbors:
-        return float("nan")
-
-    total_pairs = 0
-    mixed_pairs = 0
-    for (x, y), lbl in coord_to_label.items():
-        for ox, oy in neighbors:
-            n_lbl = coord_to_label.get((x + ox, y + oy))
-            if n_lbl is None:
-                continue
-            total_pairs += 1
-            if n_lbl != lbl:
-                mixed_pairs += 1
-
-    if total_pairs == 0:
-        return float("nan")
-    return float(mixed_pairs / total_pairs)
+        return {
+            "ki67_index": ki67_index,
+            "mitotic_count": mitotic_count,
+            "spatial_arrangement": spatial_arrangement,
+            "nuclear_atypia": float(nuclear_atypia),
+        }
+    except Exception as exc:
+        logger.debug(f"Histology proxy extraction failed: {exc}")
+        return {
+            "ki67_index": np.nan,
+            "mitotic_count": np.nan,
+            "spatial_arrangement": np.nan,
+            "nuclear_atypia": np.nan,
+        }
 
 
 def classify_patches_with_patch_predictor(
@@ -768,59 +757,95 @@ def classify_patches_with_patch_predictor(
     tissue_gray_threshold: float = 0.85,
     min_tissue_fraction_filter: float = 0.05,
 ) -> tuple[pd.DataFrame, dict[str, list[Path]]]:
-    """Classify patches with ResNet18 and derive TSR plus histology proxy metrics."""
-    logger.info("Running pure torchvision ResNet-18 patch classification on CPU")
-    logger.info(
-        "Additional outputs are proxy metrics from patch-level patterns: "
-        "TIL density, Ki67 index, mitotic count, spatial arrangement, nuclear atypia"
-    )
+    """Classify patches with TIAToolbox PatchPredictor and derive patient-level proxies."""
+    logger.info("Running TIAToolbox PatchPredictor on CPU")
     _configure_cpu_runtime_stability()
-    try:
-        import torch
-        from torchvision.models import ResNet18_Weights, resnet18
-    except Exception as exc:
-        raise RuntimeError(f"torchvision ResNet18 import failed: {exc}") from exc
+    _configure_ssl_for_model_downloads()
 
     try:
-        weights_enum = ResNet18_Weights.DEFAULT
-        preprocess = weights_enum.transforms()
-        model = resnet18(weights=weights_enum)
+        from tiatoolbox import rcParam
+        from tiatoolbox.models.architecture import get_pretrained_model
+        from tiatoolbox.models.engine.patch_predictor import PatchPredictor
 
-        custom_weights = CONFIG.get("patchpredictor_weights_path")
-        if custom_weights:
-            weights_path = Path(str(custom_weights)).expanduser()
-            if not weights_path.exists():
-                raise RuntimeError(f"Configured resnet18 weights not found: {weights_path}")
-
-            raw_obj = torch.load(str(weights_path), map_location="cpu")
-            if isinstance(raw_obj, dict) and "state_dict" in raw_obj and isinstance(raw_obj["state_dict"], dict):
-                state_dict = raw_obj["state_dict"]
-            elif isinstance(raw_obj, dict):
-                state_dict = raw_obj
-            else:
-                raise RuntimeError("Unsupported checkpoint format. Expected dict/state_dict.")
-
-            normalized_state = {
-                (str(k)[len("module.") :] if str(k).startswith("module.") else str(k)): v
-                for k, v in state_dict.items()
-            }
-
-            if "fc.weight" in normalized_state and hasattr(normalized_state["fc.weight"], "shape"):
-                out_features = int(normalized_state["fc.weight"].shape[0])
-                if out_features != model.fc.out_features:
-                    model.fc = torch.nn.Linear(model.fc.in_features, out_features)
-
-            missing, unexpected = model.load_state_dict(normalized_state, strict=False)
-            logger.info(
-                f"Loaded custom torchvision ResNet18 checkpoint: {weights_path} "
-                f"(missing_keys={len(missing)}, unexpected_keys={len(unexpected)})"
-            )
-
-        # Use pooled 512-D penultimate features for unsupervised tumor/stroma separation.
-        model.fc = torch.nn.Identity()
-        model.eval()
+        rcParam["torch_compile_mode"] = "disable"
     except Exception as exc:
-        raise RuntimeError(f"ResNet18 initialization failed: {exc}") from exc
+        raise RuntimeError(f"PatchPredictor import failed: {exc}") from exc
+
+    retries = max(1, int(CONFIG.get("patchpredictor_init_retries", 3)))
+    retry_delay = max(1, int(CONFIG.get("patchpredictor_retry_delay_sec", 5)))
+    custom_weights = CONFIG.get("patchpredictor_weights_path")
+    pretrained_weights = None
+    if custom_weights:
+        weights_path = Path(str(custom_weights)).expanduser()
+        if weights_path.exists():
+            converted_path = _maybe_convert_weights_for_tiatoolbox(weights_path)
+            pretrained_weights = str(converted_path)
+            logger.info(f"Using local PatchPredictor weights: {weights_path}")
+        else:
+            logger.warning(f"Configured patchpredictor_weights_path not found: {weights_path}")
+
+    predictor = None
+    selected_model_name = None
+    last_exc: Optional[Exception] = None
+    model_candidates = [
+        str(CONFIG.get("patchpredictor_pretrained_model", "resnet18-kather100k")),
+        str(CONFIG.get("patchpredictor_fallback_model", "resnet50-kather100k")),
+    ]
+    # Preserve order and remove duplicates.
+    model_candidates = list(dict.fromkeys(model_candidates))
+
+    for model_name in model_candidates:
+        for attempt in range(1, retries + 1):
+            try:
+                effective_weights = pretrained_weights
+                if pretrained_weights is not None:
+                    model_token = model_name.split("-")[0].lower()
+                    if model_token not in Path(pretrained_weights).name.lower():
+                        effective_weights = None
+
+                model, _ = get_pretrained_model(
+                    pretrained_model=model_name,
+                    pretrained_weights=effective_weights,
+                )
+                predictor = PatchPredictor(
+                    model=model,
+                    batch_size=max(1, int(batch_size)),
+                    num_loader_workers=max(0, int(CONFIG.get("patchpredictor_num_loader_workers", 0))),
+                )
+                selected_model_name = model_name
+                break
+            except Exception as exc:
+                last_exc = exc
+                logger.warning(
+                    f"PatchPredictor init failed for {model_name} "
+                    f"(attempt {attempt}/{retries}): {exc}"
+                )
+                if attempt < retries:
+                    time.sleep(retry_delay)
+        if predictor is not None:
+            break
+
+    if predictor is None:
+        hint = (
+            "Could not initialize PatchPredictor after retries. "
+            "If TIAToolbox model server is unavailable (HTTP 503), set CONFIG['patchpredictor_weights_path'] "
+            "to a local Kather100K-compatible .pth file and rerun."
+        )
+        raise RuntimeError(f"{hint} Last error: {last_exc}")
+
+    logger.info(f"Using PatchPredictor model: {selected_model_name}")
+
+    class_map = {
+        0: "ADI",
+        1: "BACK",
+        2: "DEB",
+        3: "LYM",
+        4: "MUC",
+        5: "MUS",
+        6: "NORM",
+        7: "STR",
+        8: "TUM",
+    }
 
     seg_rows: list[dict[str, Any]] = []
     stromal_patch_map: dict[str, list[Path]] = {}
@@ -830,7 +855,9 @@ def classify_patches_with_patch_predictor(
     for patient_id, patch_paths in patient_patch_map.items():
         tumor_count = 0
         stroma_count = 0
+        lym_count = 0
         stromal_paths: list[Path] = []
+        histo_rows: list[dict[str, float]] = []
 
         valid_paths: list[Path] = []
         total_patient_patches = len(patch_paths)
@@ -854,155 +881,94 @@ def classify_patches_with_patch_predictor(
                     "tumor_patch_count": 0,
                     "stroma_patch_count": 0,
                     "tumor_stroma_ratio": np.nan,
-                    "til_density": np.nan,
-                    "ki67_index": np.nan,
-                    "mitotic_count": np.nan,
-                    "spatial_arrangement": np.nan,
-                    "nuclear_atypia": np.nan,
                 }
             )
             stromal_patch_map[patient_id] = []
             continue
 
-        feature_rows: list[np.ndarray] = []
-        tissue_fractions: list[float] = []
-        nuclear_densities: list[float] = []
-        mitotic_scores: list[float] = []
-        batch_tensors = []
-        batch_paths = []
+        path_strs = [str(p) for p in valid_paths]
 
-        with torch.no_grad():
-            for patch_path in valid_paths:
-                with Image.open(patch_path) as img:
-                    rgb_img = img.convert("RGB")
-                    rgb_arr = np.asarray(rgb_img)
-                    gray = color.rgb2gray(rgb_arr)
-                    tissue_fractions.append(float((gray < tissue_gray_threshold).mean()))
+        try:
+            results = predictor.predict(
+                imgs=path_strs,
+                mode="patch",
+                return_probabilities=True,
+                on_gpu=False,
+            )
+        except TypeError:
+            # Support TIAToolbox versions that do not expose on_gpu in predict().
+            results = predictor.predict(
+                imgs=path_strs,
+                mode="patch",
+                return_probabilities=True,
+            )
 
-                    # Simple morphology-like proxies extracted from RGB patch content.
-                    blue = rgb_arr[:, :, 2].astype(np.float32)
-                    red = rgb_arr[:, :, 0].astype(np.float32)
-                    green = rgb_arr[:, :, 1].astype(np.float32)
-                    nuclei_like_mask = (blue > (1.05 * red)) & (blue > (1.02 * green)) & (gray < 0.85)
-                    nuclear_densities.append(float(nuclei_like_mask.mean()))
+        if isinstance(results, dict) and "predictions" in results:
+            predictions = np.asarray(results["predictions"]).tolist()
+            probabilities = results.get("probabilities", [None] * len(predictions))
+        elif isinstance(results, list):
+            predictions = [r.get("predictions") for r in results]
+            probabilities = [r.get("probabilities") for r in results]
+        else:
+            raise RuntimeError("Unexpected PatchPredictor output format")
 
-                    gy, gx = np.gradient(gray)
-                    grad_mag = np.sqrt(gx * gx + gy * gy)
-                    mitotic_scores.append(float(np.percentile(grad_mag, 90)))
+        total_valid = len(valid_paths)
+        for idx, (patch_path, pred_class, probs) in enumerate(
+            zip(valid_paths, predictions, probabilities),
+            start=1,
+        ):
+            pred_idx = int(pred_class)
+            label = class_map.get(pred_idx, f"UNK_{pred_idx}")
+            logger.info(f"{patch_path.name}: {label} | probs={probs}")
+            print(f"[{patient_id}] result {idx}/{total_valid}: {patch_path.name} -> {label} | probs={probs}")
 
-                    tensor = preprocess(rgb_img)
-                    batch_tensors.append(tensor)
-                    batch_paths.append(patch_path)
-
-                if len(batch_tensors) >= max(1, int(batch_size)):
-                    batch = torch.stack(batch_tensors, dim=0)
-                    feats = model(batch)
-                    feature_rows.extend(feats.detach().cpu().numpy())
-                    batch_tensors.clear()
-                    batch_paths.clear()
-
-            if batch_tensors:
-                batch = torch.stack(batch_tensors, dim=0)
-                feats = model(batch)
-                feature_rows.extend(feats.detach().cpu().numpy())
-
-        if len(feature_rows) != len(valid_paths):
-            raise RuntimeError("ResNet18 feature extraction count mismatch")
-
-        patch_labels: list[str] = []
-
-        if len(valid_paths) == 1:
-            only_tf = tissue_fractions[0]
-            only_label = "TUM" if only_tf >= float(CONFIG.get("tumor_tissue_fraction_cutoff", 0.65)) else "STR"
-            patch_labels = [only_label]
-            if only_label == "TUM":
+            if label == "TUM":
                 tumor_count += 1
                 overall_tumor += 1
-            else:
+            elif label == "STR":
                 stroma_count += 1
                 overall_stroma += 1
-                stromal_paths.append(valid_paths[0])
-            logger.info(f"{valid_paths[0].name}: {only_label} (single-patch fallback)")
-        else:
-            feats_arr = np.asarray(feature_rows, dtype=np.float32)
-            km = KMeans(n_clusters=2, random_state=int(CONFIG.get("xgb_random_state", 42)), n_init=10)
-            cluster_ids = km.fit_predict(feats_arr)
+                stromal_paths.append(patch_path)
+            elif label == "LYM":
+                lym_count += 1
 
-            cluster_mean_tf: dict[int, float] = {}
-            for cluster_id in (0, 1):
-                idxs = np.where(cluster_ids == cluster_id)[0]
-                if len(idxs) == 0:
-                    cluster_mean_tf[cluster_id] = 0.0
-                else:
-                    cluster_mean_tf[cluster_id] = float(np.mean([tissue_fractions[i] for i in idxs]))
-
-            tumor_cluster = max(cluster_mean_tf, key=cluster_mean_tf.get)
-
-            for idx, (patch_path, cluster_id) in enumerate(zip(valid_paths, cluster_ids), start=1):
-                label = "TUM" if int(cluster_id) == int(tumor_cluster) else "STR"
-                patch_labels.append(label)
-                logger.info(
-                    f"{patch_path.name}: {label} | cluster={int(cluster_id)} "
-                    f"mean_tissue={cluster_mean_tf[int(cluster_id)]:.3f}"
-                )
-                print(f"[{patient_id}] result {idx}/{len(valid_paths)}: {patch_path.name} -> {label}")
-
-                if label == "TUM":
-                    tumor_count += 1
-                    overall_tumor += 1
-                else:
-                    stroma_count += 1
-                    overall_stroma += 1
-                    stromal_paths.append(patch_path)
+            try:
+                rgb = np.asarray(Image.open(patch_path).convert("RGB"))
+                histo_rows.append(_extract_histology_proxies(rgb))
+            except Exception as exc:
+                logger.debug(f"Failed reading patch for histology proxies ({patch_path.name}): {exc}")
 
         logger.info(
             f"Patient {patient_id} final counts -> Tumor: {tumor_count}, Stroma: {stroma_count}"
         )
 
         total = tumor_count + stroma_count
-        tsr = float(stroma_count / total) if total > 0 else np.nan
+        all_tissue_patches = max(1, len(valid_paths))
+        til_density = float(lym_count / all_tissue_patches)
 
-        is_tumor = np.asarray([lbl == "TUM" for lbl in patch_labels], dtype=bool)
-        tumor_nuclear = np.asarray([nuclear_densities[i] for i in range(len(patch_labels)) if is_tumor[i]], dtype=float)
-        tumor_mitotic = np.asarray([mitotic_scores[i] for i in range(len(patch_labels)) if is_tumor[i]], dtype=float)
-        tumor_feats = np.asarray([feature_rows[i] for i in range(len(patch_labels)) if is_tumor[i]], dtype=np.float32)
-
-        if tumor_nuclear.size > 0:
-            ki67_thresh = float(np.quantile(tumor_nuclear, 0.75))
-            ki67_index = float(np.mean(tumor_nuclear >= ki67_thresh))
+        if histo_rows:
+            histo_df = pd.DataFrame(histo_rows)
+            ki67_index = float(histo_df["ki67_index"].mean(skipna=True))
+            mitotic_count = float(histo_df["mitotic_count"].sum(skipna=True))
+            spatial_arrangement = float(histo_df["spatial_arrangement"].mean(skipna=True))
+            nuclear_atypia = float(histo_df["nuclear_atypia"].mean(skipna=True))
         else:
             ki67_index = np.nan
-
-        if tumor_mitotic.size > 0:
-            mitotic_thresh = float(np.quantile(tumor_mitotic, 0.80))
-            mitotic_count = float(np.sum(tumor_mitotic >= mitotic_thresh))
-        else:
             mitotic_count = np.nan
-
-        if tumor_feats.ndim == 2 and tumor_feats.shape[0] >= 2:
-            nuclear_atypia = float(np.mean(np.std(tumor_feats, axis=0)))
-        elif tumor_feats.ndim == 2 and tumor_feats.shape[0] == 1:
-            nuclear_atypia = 0.0
-        else:
+            spatial_arrangement = np.nan
             nuclear_atypia = np.nan
-
-        til_density = _compute_til_density_proxy(valid_paths, patch_labels)
-        if np.isnan(til_density):
-            til_density = tsr
-
-        spatial_arrangement = _compute_spatial_arrangement_score(valid_paths, patch_labels)
 
         seg_rows.append(
             {
                 "patient_id": patient_id,
                 "tumor_patch_count": tumor_count,
                 "stroma_patch_count": stroma_count,
-                "tumor_stroma_ratio": tsr,
-                "til_density": float(til_density) if not np.isnan(til_density) else np.nan,
-                "ki67_index": float(ki67_index) if not np.isnan(ki67_index) else np.nan,
-                "mitotic_count": float(mitotic_count) if not np.isnan(mitotic_count) else np.nan,
-                "spatial_arrangement": float(spatial_arrangement) if not np.isnan(spatial_arrangement) else np.nan,
-                "nuclear_atypia": float(nuclear_atypia) if not np.isnan(nuclear_atypia) else np.nan,
+                "tumor_stroma_ratio": float(stroma_count / total) if total > 0 else np.nan,
+                "til_density": til_density,
+                "ki67_index": ki67_index,
+                "mitotic_count": mitotic_count,
+                "spatial_arrangement": spatial_arrangement,
+                "nuclear_atypia": nuclear_atypia,
             }
         )
         stromal_patch_map[patient_id] = stromal_paths
@@ -1159,122 +1125,6 @@ def compute_spearman_correlations(merged_df: pd.DataFrame) -> pd.DataFrame:
 
     corr_df = pd.DataFrame(rows).sort_values("p_value", ascending=True)
     return corr_df
-
-
-def generate_correlation_graphs(
-    merged_df: pd.DataFrame,
-    corr_df: pd.DataFrame,
-    results_dir: Path,
-    target_col: str = "sfrp4_expression",
-) -> None:
-    """Generate correlation visualizations for all numeric features."""
-    plot_dir = results_dir / "correlation_plots"
-    scatter_dir = plot_dir / "scatter_vs_sfrp4"
-    plot_dir.mkdir(parents=True, exist_ok=True)
-    scatter_dir.mkdir(parents=True, exist_ok=True)
-
-    numeric_df = merged_df.select_dtypes(include=[np.number]).copy()
-    if target_col not in numeric_df.columns:
-        logger.warning(f"Target column '{target_col}' missing; skipping correlation plots")
-        return
-
-    # Full numeric Spearman correlation matrix heatmap.
-    if numeric_df.shape[1] >= 2:
-        corr_matrix = numeric_df.corr(method="spearman")
-        fig, ax = plt.subplots(
-            figsize=(max(8, min(20, 0.7 * corr_matrix.shape[1])), max(7, min(20, 0.7 * corr_matrix.shape[0])))
-        )
-        mat = corr_matrix.values
-        im = ax.imshow(mat, vmin=-1, vmax=1, cmap="coolwarm", aspect="auto")
-        labels = corr_matrix.columns.tolist()
-        ax.set_xticks(np.arange(len(labels)))
-        ax.set_yticks(np.arange(len(labels)))
-        ax.set_xticklabels(labels, rotation=90)
-        ax.set_yticklabels(labels)
-        ax.set_title("Spearman Correlation Matrix (Numeric Features)")
-        fig.colorbar(im, ax=ax, fraction=0.03, pad=0.02, label="Spearman r")
-        fig.tight_layout()
-        fig.savefig(plot_dir / "spearman_correlation_matrix.png", dpi=220)
-        plt.close(fig)
-
-    if corr_df.empty:
-        logger.warning("No correlation rows available; skipping target-specific correlation plots")
-        return
-
-    corr_plot_df = corr_df.copy()
-    corr_plot_df = corr_plot_df.replace([np.inf, -np.inf], np.nan).dropna(subset=["feature", "spearman_r", "p_value"])
-    if corr_plot_df.empty:
-        logger.warning("Correlation table has no plottable rows after cleaning")
-        return
-
-    corr_plot_df["abs_spearman_r"] = corr_plot_df["spearman_r"].abs()
-    corr_plot_df["neg_log10_p"] = -np.log10(np.clip(corr_plot_df["p_value"].astype(float), 1e-300, None))
-
-    # Ranked bar chart for all available feature-target correlations.
-    ranked = corr_plot_df.sort_values("spearman_r", ascending=True)
-    fig_h = max(6, min(22, 0.35 * len(ranked) + 2))
-    fig, ax = plt.subplots(figsize=(10, fig_h))
-    colors = ["#d95f02" if float(v) < 0 else "#1b9e77" for v in ranked["spearman_r"]]
-    ax.barh(ranked["feature"], ranked["spearman_r"], color=colors)
-    ax.axvline(0.0, color="black", linewidth=1.0, alpha=0.8)
-    ax.set_xlabel("Spearman r")
-    ax.set_title("Feature Correlation with sFRP4 Expression")
-    fig.tight_layout()
-    fig.savefig(plot_dir / "spearman_ranked_bar_all_features.png", dpi=220)
-    plt.close(fig)
-
-    # Significance-style scatter plot to inspect effect size vs p-value.
-    fig, ax = plt.subplots(figsize=(8, 6))
-    ax.scatter(
-        corr_plot_df["spearman_r"],
-        corr_plot_df["neg_log10_p"],
-        alpha=0.8,
-        edgecolors="none",
-    )
-    ax.axvline(0.0, color="black", linewidth=1.0, alpha=0.6)
-    ax.axhline(-np.log10(0.05), color="gray", linestyle="--", linewidth=1.0, alpha=0.9)
-    ax.set_xlabel("Spearman r")
-    ax.set_ylabel("-log10(p-value)")
-    ax.set_title("Correlation Effect Size vs Significance")
-    fig.tight_layout()
-    fig.savefig(plot_dir / "spearman_effect_vs_significance.png", dpi=220)
-    plt.close(fig)
-
-    # Per-feature scatter plots against the target column.
-    for feature in corr_plot_df["feature"].astype(str).tolist():
-        if feature == target_col or feature not in merged_df.columns:
-            continue
-
-        sub = merged_df[[target_col, feature]].dropna()
-        if len(sub) < 3:
-            continue
-
-        r_row = corr_plot_df.loc[corr_plot_df["feature"] == feature].head(1)
-        r_val = float(r_row["spearman_r"].iloc[0]) if not r_row.empty else np.nan
-        p_val = float(r_row["p_value"].iloc[0]) if not r_row.empty else np.nan
-
-        fig, ax = plt.subplots(figsize=(7, 5))
-        ax.scatter(sub[target_col], sub[feature], alpha=0.75)
-        ax.set_xlabel(target_col)
-        ax.set_ylabel(feature)
-        ax.set_title(f"{feature} vs {target_col}")
-        ax.text(
-            0.02,
-            0.98,
-            f"n={len(sub)}\\nSpearman r={r_val:.3f}\\np={p_val:.2e}",
-            transform=ax.transAxes,
-            va="top",
-            ha="left",
-            fontsize=9,
-            bbox={"boxstyle": "round", "facecolor": "white", "alpha": 0.8},
-        )
-        fig.tight_layout()
-        safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", feature).strip("_")
-        out_name = f"{safe_name}_vs_{target_col}.png"
-        fig.savefig(scatter_dir / out_name, dpi=220)
-        plt.close(fig)
-
-    logger.info(f"Saved correlation plots to: {plot_dir}")
 
 
 def train_xgboost_classifier(merged_df: pd.DataFrame) -> tuple[Optional[Pipeline], pd.DataFrame, dict[str, float]]:
@@ -1653,7 +1503,7 @@ def main():
     logger.info("\nManifest summary:")
     logger.info(f"\n{slide_manifest.to_string()}")
     
-    # Patch classification (pure torchvision ResNet-18)
+    # Patch classification (TIAToolbox PatchPredictor)
     logger.info("\n" + "=" * 80)
     logger.info("STEP 5: Patch Classification")
     logger.info("=" * 80)
@@ -1668,9 +1518,9 @@ def main():
         )
     except Exception as exc:
         logger.error(
-            f"ResNet18 classification failed ({exc})."
+            f"PatchPredictor classification failed ({exc}). OtsuTissueMasker fallback is disabled."
         )
-        raise RuntimeError("STEP 5 failed: ResNet18 classification failed") from exc
+        raise RuntimeError("STEP 5 failed: PatchPredictor required, fallback disabled") from exc
 
     seg_path = CONFIG["results_dir"] / "segmentation_summary.csv"
     seg_df.to_csv(seg_path)
@@ -1699,13 +1549,6 @@ def main():
     corr_path = CONFIG["results_dir"] / "correlation_results.csv"
     corr_df.to_csv(corr_path, index=False)
     logger.info(f"Correlation results saved: {corr_path}")
-
-    generate_correlation_graphs(
-        merged_df=merged_df,
-        corr_df=corr_df,
-        results_dir=CONFIG["results_dir"],
-        target_col="sfrp4_expression",
-    )
 
     if not corr_df.empty:
         logger.info("Top 10 most significant features:")

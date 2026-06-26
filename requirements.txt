@@ -13,4 +13,16 @@ torchvision
 timm
 openslide-python
 tiatoolbox
+zarr<3
+numcodecs<0.16
 openslide-bin
+pyradiomics
+xgboost
+cptac 
+openpyxl 
+pyranges 
+ncls 
+sorted_nearest 
+natsort 
+tabulate 
+statsmodels

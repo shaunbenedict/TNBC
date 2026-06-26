@@ -1,0 +1,6 @@
+patient_id,slide_id,file_name,sample_type,source_study
+TCGA-AA-0001,gdc-wsi-uuid-0001,TCGA-AA-0001.svs,Primary Tumor,TCGA-BRCA
+TCGA-AA-0002,gdc-wsi-uuid-0002,TCGA-AA-0002.svs,Primary Tumor,TCGA-BRCA
+TCGA-AA-0003,gdc-wsi-uuid-0003,TCGA-AA-0003.svs,Primary Tumor,TCGA-BRCA
+TCGA-AA-0004,gdc-wsi-uuid-0004,TCGA-AA-0004.svs,Primary Tumor,TCGA-BRCA
+TCGA-AA-0005,gdc-wsi-uuid-0005,TCGA-AA-0005.svs,Primary Tumor,TCGA-BRCA
