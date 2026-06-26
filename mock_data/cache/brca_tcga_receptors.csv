@@ -1,6 +1,0 @@
-patient_id,er_status,pr_status,her2_status
-TCGA-AA-0001,Negative,Negative,Negative
-TCGA-AA-0002,Negative,Negative,Negative
-TCGA-AA-0003,Positive,Positive,Negative
-TCGA-AA-0004,Negative,Positive,Positive
-TCGA-AA-0005,Positive,Negative,Positive

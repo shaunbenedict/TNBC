@@ -1,6 +1,0 @@
-Patient_ID,Gender,Age,Stage,ER_Status,PR_Status,HER2_Status,Survival_Status,Survival_Months
-CPT0001,FEMALE,48,Stage IIA,-,-,-,LIVING,45.2
-CPT0002,FEMALE,61,Stage IIB,-,-,-,LIVING,52.8
-CPT0003,FEMALE,55,Stage IIIA,+,-,-,DECEASED,18.1
-CPT0004,FEMALE,39,Stage I,-,-,+,LIVING,60.0
-CPT0005,FEMALE,67,Stage IIIB,+,+,-,DECEASED,31.4

@@ -1,6 +1,0 @@
-Patient_ID,Slide_ID,File_Name,Sample_Type
-CPT0001,cptac-wsi-uuid-0001,CPT0001.svs,Primary Tumor
-CPT0002,cptac-wsi-uuid-0002,CPT0002.svs,Primary Tumor
-CPT0003,cptac-wsi-uuid-0003,CPT0003.svs,Primary Tumor
-CPT0004,cptac-wsi-uuid-0004,CPT0004.svs,Primary Tumor
-CPT0005,cptac-wsi-uuid-0005,CPT0005.svs,Primary Tumor

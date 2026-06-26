@@ -1,3 +1,0 @@
-Patient_ID,Gene,Variant_Classification,HGVSp,HGVSc
-CPT0001,TP53,Missense_Mutation,p.R282W,c.844C>T
-CPT0003,EGFR,Missense_Mutation,p.L858R,c.2573T>G
