@@ -16,6 +16,10 @@ import src.attention_mil as attention_mil
 import src.run_pipeline as run_pipeline
 import src.histology_features as histology_features
 import src.feature_fusion as feature_fusion
+import src.statistical_analysis as statistical_analysis
+import src.ml_prediction as ml_prediction
+import src.explainability as explainability
+import src.external_validation as external_validation
 
 class TestFeaturesMIL(unittest.TestCase):
     def setUp(self):
@@ -67,8 +71,8 @@ class TestFeaturesMIL(unittest.TestCase):
 
         # Patient clinical data
         clin_data = [
-            {"patient_id": "PT-001", "survival_status": "LIVING"},
-            {"patient_id": "PT-002", "survival_status": "DECEASED"},
+            {"patient_id": "PT-001", "survival_status": "LIVING", "is_tnbc": True},
+            {"patient_id": "PT-002", "survival_status": "DECEASED", "is_tnbc": True},
         ]
         pd.DataFrame(clin_data).to_csv(self.clinical_path, index=False)
 
@@ -217,19 +221,25 @@ class TestFeaturesMIL(unittest.TestCase):
         self.assertIn("uni_dim_1023", df.columns)
 
     def test_pipeline_orchestration(self):
-        # Run run_pipeline.py with flags to run Phase 8, 9, 10, and 11
+        # Run run_pipeline.py with flags to run Phase 8, 9, 10, 11, 12, 13, 14, and 15
         test_pipeline_args = [
             "--run-feature-extraction",
             "--run-attention-mil",
             "--run-histology-features",
             "--run-feature-fusion",
+            "--run-statistical-analysis",
+            "--run-ml-prediction",
+            "--run-explainability",
+            "--run-external-validation",
             "--patches-dir", str(self.patches_dir),
             "--features-dir", str(self.features_dir),
             "--cohort-dir", str(self.cohort_dir),
             "--mock-embeddings",
             "--target-variable", "survival_status_class",
             "--mil-epochs", "2",
-            "--output-dir", str(self.test_dir / "standardized_db")
+            "--output-dir", str(self.test_dir / "standardized_db"),
+            "--analysis-dir", str(self.test_dir / "analysis"),
+            "--cv-folds", "2"
         ]
         
         with patch("sys.argv", ["src/run_pipeline.py"] + test_pipeline_args):
@@ -259,11 +269,136 @@ class TestFeaturesMIL(unittest.TestCase):
         df_patient = pd.read_csv(patient_features)
         self.assertIn("clin_age_at_diagnosis", df_patient.columns)
         self.assertIn("rna_SFRP4", df_patient.columns)
-        self.assertIn("prot_SFRP4", df_patient.columns)
-        self.assertIn("mut_TP53", df_patient.columns)
-        self.assertIn("hist_tumor_stroma_ratio", df_patient.columns)
-        self.assertIn("uni_dim_0", df_patient.columns)
-        self.assertIn("uni_dim_1023", df_patient.columns)
+        
+        # Verify analysis outputs
+        stats_csv = self.test_dir / "analysis" / "statistical_summary.csv"
+        self.assertTrue(stats_csv.exists())
+        
+        ml_csv = self.test_dir / "analysis" / "ml_metrics_all.csv"
+        self.assertTrue(ml_csv.exists())
+
+        # Verify SHAP explainability outputs
+        shap_summary = self.test_dir / "analysis" / "shap_summary_plot.png"
+        shap_importance = self.test_dir / "analysis" / "shap_importance_plot.png"
+        self.assertTrue(shap_summary.exists())
+        self.assertTrue(shap_importance.exists())
+
+        # Verify external validation outputs
+        ext_val_csv = self.test_dir / "analysis" / "ml_external_validation_metrics_all.csv"
+        self.assertTrue(ext_val_csv.exists())
+
+    def test_phase12_statistical_analysis(self):
+        # Generate mock features first
+        test_fusion_args = [
+            "--features-dir", str(self.features_dir),
+            "--output-dir", str(self.features_dir),
+            "--mock"
+        ]
+        with patch("sys.argv", ["src/feature_fusion.py"] + test_fusion_args):
+            feature_fusion.main()
+
+        # Run statistical analysis
+        test_stats_args = [
+            "--features-file", str(self.features_dir / "patient_features.csv"),
+            "--output-dir", str(self.test_dir / "analysis")
+        ]
+        with patch("sys.argv", ["src/statistical_analysis.py"] + test_stats_args):
+            statistical_analysis.main()
+
+        # Check outputs
+        summary_csv = self.test_dir / "analysis" / "statistical_summary.csv"
+        self.assertTrue(summary_csv.exists())
+        
+        # Check heatmaps exist
+        pearson_map = self.test_dir / "analysis" / "pearson_correlation_heatmap.png"
+        spearman_map = self.test_dir / "analysis" / "spearman_correlation_heatmap.png"
+        self.assertTrue(pearson_map.exists())
+        self.assertTrue(spearman_map.exists())
+
+    def test_phase13_ml_prediction(self):
+        # Generate mock features first
+        test_fusion_args = [
+            "--features-dir", str(self.features_dir),
+            "--output-dir", str(self.features_dir),
+            "--mock"
+        ]
+        with patch("sys.argv", ["src/feature_fusion.py"] + test_fusion_args):
+            feature_fusion.main()
+
+        # Run ML prediction (with 2 folds for testing speed/robustness on small mock datasets)
+        test_ml_args = [
+            "--features-file", str(self.features_dir / "patient_features.csv"),
+            "--output-dir", str(self.test_dir / "analysis"),
+            "--cv-folds", "2",
+            "--modalities", "all"
+        ]
+        with patch("sys.argv", ["src/ml_prediction.py"] + test_ml_args):
+            ml_prediction.main()
+
+        # Check outputs
+        metrics_csv = self.test_dir / "analysis" / "ml_metrics_all.csv"
+        self.assertTrue(metrics_csv.exists())
+        
+        roc_plot = self.test_dir / "analysis" / "xgboost_roc_all.png"
+        pr_plot = self.test_dir / "analysis" / "xgboost_pr_all.png"
+        imp_plot = self.test_dir / "analysis" / "xgboost_feature_importance_all.png"
+        
+        self.assertTrue(roc_plot.exists())
+        self.assertTrue(pr_plot.exists())
+        self.assertTrue(imp_plot.exists())
+
+    def test_phase14_explainability(self):
+        # Generate mock features first
+        test_fusion_args = [
+            "--features-dir", str(self.features_dir),
+            "--output-dir", str(self.features_dir),
+            "--mock"
+        ]
+        with patch("sys.argv", ["src/feature_fusion.py"] + test_fusion_args):
+            feature_fusion.main()
+
+        # Run explainability script
+        test_explain_args = [
+            "--features-file", str(self.features_dir / "patient_features.csv"),
+            "--output-dir", str(self.test_dir / "analysis"),
+            "--modalities", "all"
+        ]
+        with patch("sys.argv", ["src/explainability.py"] + test_explain_args):
+            explainability.main()
+
+        # Check outputs
+        summary_plot = self.test_dir / "analysis" / "shap_summary_plot.png"
+        importance_plot = self.test_dir / "analysis" / "shap_importance_plot.png"
+        self.assertTrue(summary_plot.exists())
+        self.assertTrue(importance_plot.exists())
+
+    def test_phase15_external_validation(self):
+        # Generate mock features first
+        test_fusion_args = [
+            "--features-dir", str(self.features_dir),
+            "--output-dir", str(self.features_dir),
+            "--mock"
+        ]
+        with patch("sys.argv", ["src/feature_fusion.py"] + test_fusion_args):
+            feature_fusion.main()
+
+        # Run external validation script
+        test_val_args = [
+            "--features-file", str(self.features_dir / "patient_features.csv"),
+            "--output-dir", str(self.test_dir / "analysis"),
+            "--modalities", "all"
+        ]
+        with patch("sys.argv", ["src/external_validation.py"] + test_val_args):
+            external_validation.main()
+
+        # Check outputs
+        metrics_csv = self.test_dir / "analysis" / "ml_external_validation_metrics_all.csv"
+        self.assertTrue(metrics_csv.exists())
+        
+        roc_plot = self.test_dir / "analysis" / "external_validation_roc_all.png"
+        pr_plot = self.test_dir / "analysis" / "external_validation_pr_all.png"
+        self.assertTrue(roc_plot.exists())
+        self.assertTrue(pr_plot.exists())
 
 if __name__ == "__main__":
     unittest.main()

@@ -43,6 +43,19 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--target-variable", type=str, default="SFRP4_mrna_class", help="Target classification variable for Attention MIL")
     parser.add_argument("--mil-epochs", type=int, default=20, help="Number of epochs for Attention MIL training")
     
+    # Phase 12 & 13 Orchestration params
+    parser.add_argument("--run-statistical-analysis", action="store_true", help="Run Phase 12: Statistical Analysis")
+    parser.add_argument("--run-ml-prediction", action="store_true", help="Run Phase 13: Machine Learning Prediction")
+    parser.add_argument("--analysis-dir", type=Path, default=Path("output/analysis"), help="Directory to save statistical and ML analysis outputs")
+    parser.add_argument("--ml-modalities", type=str, default="all", help="Modalities to include in ML training ('all', 'clinical+histology', etc.)")
+    parser.add_argument("--cv-folds", type=int, default=5, help="Number of cross-validation folds for ML prediction")
+    
+    # Phase 14 & 15 Orchestration params
+    parser.add_argument("--run-explainability", action="store_true", help="Run Phase 14: Model Explainability (SHAP)")
+    parser.add_argument("--run-external-validation", action="store_true", help="Run Phase 15: External Validation (Train TCGA, Validate CPTAC)")
+    parser.add_argument("--train-size", type=int, default=75, help="Number of training cases to select")
+    parser.add_argument("--val-size", type=int, default=76, help="Number of external validation cases to select")
+    
     return parser.parse_args()
 
 def configure_logging() -> None:
@@ -87,7 +100,16 @@ def main() -> None:
     
     run_loader = args.run_loader
     if run_loader is None:
-        run_loader = not (args.run_feature_extraction or args.run_attention_mil or args.run_histology_features or args.run_feature_fusion)
+        run_loader = not (
+            args.run_feature_extraction or 
+            args.run_attention_mil or 
+            args.run_histology_features or 
+            args.run_feature_fusion or
+            args.run_statistical_analysis or
+            args.run_ml_prediction or
+            args.run_explainability or
+            args.run_external_validation
+        )
         
     if run_loader:
         LOGGER.info("Starting Phase 1 Dataset Loader Pipeline...")
@@ -272,6 +294,69 @@ Protein Matrix Shape:  {merged_protein.shape[0]} patients x {summary['protein_co
             fusion_args.append("--mock")
         run_script_main(run_feature_fusion, fusion_args)
  
+    # Phase 12: Statistical Analysis
+    if args.run_statistical_analysis:
+        LOGGER.info("Starting Phase 12 Statistical Analysis via orchestrator...")
+        from src.statistical_analysis import main as run_statistical_analysis
+        
+        # Resolve feature file path: if mock, we can check if it exists in features-dir
+        feat_file = args.features_dir / "patient_features.csv"
+        
+        analysis_args = [
+            "src/statistical_analysis.py",
+            "--features-file", str(feat_file),
+            "--output-dir", str(args.analysis_dir)
+        ]
+        run_script_main(run_statistical_analysis, analysis_args)
+
+    # Phase 13: Machine Learning Prediction
+    if args.run_ml_prediction:
+        LOGGER.info("Starting Phase 13 Machine Learning Prediction via orchestrator...")
+        from src.ml_prediction import main as run_ml_prediction
+        
+        feat_file = args.features_dir / "patient_features.csv"
+        
+        ml_args = [
+            "src/ml_prediction.py",
+            "--features-file", str(feat_file),
+            "--output-dir", str(args.analysis_dir),
+            "--modalities", args.ml_modalities,
+            "--cv-folds", str(args.cv_folds)
+        ]
+        run_script_main(run_ml_prediction, ml_args)
+ 
+    # Phase 14: Model Explainability (SHAP)
+    if args.run_explainability:
+        LOGGER.info("Starting Phase 14 Model Explainability via orchestrator...")
+        from src.explainability import main as run_explainability
+        
+        feat_file = args.features_dir / "patient_features.csv"
+        
+        explain_args = [
+            "src/explainability.py",
+            "--features-file", str(feat_file),
+            "--output-dir", str(args.analysis_dir),
+            "--modalities", args.ml_modalities
+        ]
+        run_script_main(run_explainability, explain_args)
+
+    # Phase 15: External Validation
+    if args.run_external_validation:
+        LOGGER.info("Starting Phase 15 External Validation via orchestrator...")
+        from src.external_validation import main as run_external_validation
+        
+        feat_file = args.features_dir / "patient_features.csv"
+        
+        val_args = [
+            "src/external_validation.py",
+            "--features-file", str(feat_file),
+            "--output-dir", str(args.analysis_dir),
+            "--modalities", args.ml_modalities,
+            "--train-size", str(args.train_size),
+            "--val-size", str(args.val_size)
+        ]
+        run_script_main(run_external_validation, val_args)
+
     LOGGER.info("Pipeline execution finished.")
 
 if __name__ == "__main__":

@@ -26,3 +26,5 @@ sorted_nearest
 natsort 
 tabulate 
 statsmodels
+seaborn
+shap
