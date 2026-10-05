@@ -1,159 +1,243 @@
-# 🧬 TNBC Multi-Modal WSI Pipeline
+# 🧬 Multimodal Spatial Pathology & *sFRP4* in Triple-Negative Breast Cancer (TNBC)
 
-Welcome to the **Triple-Negative Breast Cancer (TNBC) Multi-Modal Whole Slide Image (WSI) Pipeline**. This project is an end-to-end bioinformatics and machine learning framework designed to integrate clinical records, genomics (mutations), transcriptomics (RNA-seq), proteomics (protein expression), and histology (Whole Slide Image patch features and spatial graphs) for clinical cohorts—with a focus on predicting molecular targets like `SFRP4`.
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-ee4c2c.svg)](https://pytorch.org/)
+[![TIAToolbox](https://img.shields.io/badge/TIAToolbox-Computational%20Pathology-brightgreen.svg)](https://tia-toolbox.dcs.warwick.ac.uk/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+> An end-to-end computational pathology and multimodal bioinformatics framework integrating gigapixel Whole Slide Images (WSI), deep nuclear phenotyping, spatial graph topologies, pathology foundation models, and transcriptomics to decipher the tumor microenvironment (TME) and evaluate *sFRP4* as a spatial biomarker of immune exclusion in Triple-Negative Breast Cancer.
 
 ---
 
-## 🗺️ Pipeline Architecture
+## 🔬 Core Idea & Biological Hypothesis
 
-The pipeline is split into modular phases that can be executed independently or orchestrated as a single run:
+### The Clinical Problem
+**Triple-Negative Breast Cancer (TNBC)** accounts for ~15–20% of all breast carcinomas and is characterized by the absence of Estrogen Receptor (ER < 1%), Progesterone Receptor (PR < 1%), and HER2 amplification. Lacking standard molecular targets for endocrine or anti-HER2 therapies, clinical management relies heavily on systemic chemotherapy and immune checkpoint inhibitors (anti-PD-1/PD-L1). However, patient responses vary drastically due to profound **tumor microenvironment (TME) spatial heterogeneity**.
+
+### The Biological Hypothesis
+* **Secreted Frizzled-Related Protein 4 (*sFRP4*)** is a secreted Wnt antagonist heavily expressed by **cancer-associated fibroblasts (CAFs)** and activated desmoplastic stroma.
+* In aggressive TNBC, elevated *sFRP4* expression marks a dense, fibrotic extracellular matrix (ECM) barrier that physically impedes and excludes tumor-infiltrating lymphocytes (TILs) from direct contact with malignant epithelial nests (**immune-excluded phenotype**).
+* By integrating **gigapixel WSI spatial cell graphs** with **paired *sFRP4* mRNA expression**, our pipeline objectively quantifies stroma-immune spatial dynamics, validates *sFRP4* as an interpretable spatial biomarker of desmoplasia, and evaluates its prognostic power across independent patient cohorts.
+
+---
+
+## 🗺️ End-to-End Pipeline Architecture
 
 ```mermaid
 flowchart TD
-    %% Dataset Loading & DB
-    subgraph DataLoading [Phase 1: Loading & Standardization]
-        TCGA[TCGA-BRCA Loader] --> Standardize[Standardized Database Manager]
-        CPTAC[CPTAC-Breast Loader] --> Standardize
-        Standardize --> DB[(SQLite DB + Compressed CSVs)]
+    %% Step 1 & 2: Ingestion & QC
+    subgraph S1_S2 ["1 & 2: Ingestion & Automated QC"]
+        TCGA["TCGA-BRCA Data<br/>(Clinical, RNA-Seq, WSIs)"] --> ClinFilt["Filter Confirmed TNBC<br/>(ER-/PR-/HER2- & Basal-like)"]
+        ClinFilt --> SlideCheck{"Slide Barcode QC"}
+        SlideCheck -->|Diagnostic FFPE -DX1/-DX2| Keep["Approved Diagnostic WSIs"]
+        SlideCheck -->|Frozen Sections -BS/-MS| Exclude["Excluded (Ice Artifacts)"]
     end
 
-    %% Cohort & Molecular
-    subgraph Cohort [Phases 2 & 3: Cohort Selection]
-        DB --> Query[Select TNBC Cohort ER-/PR-/HER2-]
-        Query --> Extract[Extract Clinical, Mutation, RNA, Protein Data]
+    %% Step 3 & 4: Tiling & Segmentation
+    subgraph S3_S4 ["3 & 4: Tiling & HoVer-Net Phenotyping"]
+        Keep --> TIA["TIAToolbox Tiling<br/>512x512 @ 20x (0.5 um/px)"]
+        TIA --> Patches["Quality-Checked Tissue Patches"]
+        Patches --> HoVerNet["HoVer-Net Nuclear Segmentation<br/>Horizontal & Vertical Gradients"]
+        HoVerNet --> CellTypes["Segmented Cell Classes:<br/>• Neoplastic / Tumor<br/>• Stromal (CAFs)<br/>• Lymphocytes (TILs)<br/>• Endothelial"]
     end
 
-    %% WSI Download & QC
-    subgraph WSI [Phases 4 & 5: WSI Download & QC]
-        Extract --> GDC[GDC Slide Downloader]
-        GDC --> Slides[WSI Slides .svs]
-        Slides --> QC[Tiling & QC Tissue detection / Blur check]
-        QC --> Patches[QC-Passed Patches 512x512]
+    %% Step 5 & 6: Spatial Topologies & Metrics
+    subgraph S5_S6 ["5 & 6: Spatial Graph Topology & TME Metrics"]
+        CellTypes --> SpatialGraph["Spatial Topologies:<br/>Delaunay Triangulation & k-NN Networks"]
+        SpatialGraph --> TMEMetrics["Quantitative TME Metrics:<br/>• Stromal-to-Tumor Ratio (STR)<br/>• iTIL vs. sTIL Ratio<br/>• TIL Infiltration Depth & Exclusion Dist.<br/>• CAF Barrier Density"]
     end
 
-    %% Features & Modeling
-    subgraph FeatureGen [Phases 8 & 10: Feature Generation]
-        Patches --> UNI[MahmoodLab/UNI Feature Extraction]
-        UNI --> Embeddings[Patch Embeddings 1024-D]
-        
-        Patches --> Histology[Tumor/Stroma HED Segmentation & Graph Modeling]
-        Histology --> GraphFeatures[Topological & Morphological Features]
+    %% Step 7: Foundation Model Embeddings
+    subgraph S7 ["7: Deep Foundation Model Embeddings"]
+        Patches --> ViT["Pathology Foundation ViT<br/>(Pretrained on >100M Histology Tiles: UNI / CONCH)"]
+        ViT --> Embeddings["1024-D Architectural & ECM Embeddings"]
     end
 
-    %% MIL & Fusion
-    subgraph FusionMIL [Phases 9 & 11: Classification & Fusion]
-        Embeddings --> MIL[Gated Attention MIL Classifier]
-        
-        Extract & Embeddings & GraphFeatures --> Fusion[Phase 11: Multi-Modal Feature Fusion]
-        Fusion --> FinalCSV[(patient_features.csv)]
+    %% Step 8 & 9: Multimodal Integration & Spatial Biomarkers
+    subgraph S8_S9 ["8 & 9: Multimodal sFRP4 Integration & Spatial Biomarkers"]
+        Embeddings & TMEMetrics --> MultiModal["Multimodal Integration<br/>• Regularized Spatial Regression (Elastic Net)<br/>• Weakly-Supervised Attention-MIL"]
+        TCGA --> sFRP4["sFRP4 mRNA Expression<br/>(Continuous log2(RSEM+1) & Tertiles)"]
+        sFRP4 --> MultiModal
+        MultiModal --> Heatmaps["WSI Attention Heatmaps & Signature Tilings<br/>(Histological Ground-Truthing on CAF Desmoplasia)"]
+    end
+
+    %% Step 10: External Validation
+    subgraph S10 ["10: External Validation & Clinical Survival"]
+        Heatmaps & MultiModal --> METABRIC["Independent External Validation: METABRIC (n=673)<br/>• Multimodal Consensus Clustering (TNBC Subtypes)<br/>• Kaplan-Meier & Multivariate Cox Proportional Hazards"]
     end
 ```
+
+---
+
+## 📋 Our 10-Step Approach
+
+### 1. Pathology & Clinical Data Extraction from TCGA
+* Curate clinically verified **Triple-Negative Breast Cancer (TNBC)** cases from the **TCGA-BRCA Pan-Cancer Atlas**.
+* Strict clinical criteria applied:
+  * **ER < 1%**, **PR < 1%**, and **HER2 Negative** (IHC 0, 1+, or 2+ with non-amplified FISH).
+  * Harmonized with intrinsic molecular subtyping (**PAM50 Basal-like / Claudin-low**), isolating biologically homogeneous cohorts.
+* Link patient clinical records, whole slide image file identifiers, and bulk RNA-Seq transcriptomic expression matrices into standardized databases.
+
+### 2. Automated Quality Control & Frozen Section Exclusion
+* TCGA Whole Slide Images are split by tissue preservation and specimen barcode:
+  * **Diagnostic FFPE Resections (`-01Z-00-DX*` / `-01A-01-TS*`)**: Formalin-Fixed Paraffin-Embedded primary resections offering preserved cellular architecture, sharp nuclear chromatin, and no thermal distortion.
+  * **Frozen Sections (`-BS*` / `-MS*`)**: Rapid frozen biospecimens with severe freezing artifacts (ice-crystal clefts, nuclear bubbling, cell retraction).
+* **Automated Filter**: All frozen section slides are automatically flagged and excluded. Only pristine diagnostic FFPE slides are advanced to segmentation to prevent corrupted cell borders.
+* Background tissue masking using Otsu thresholding and HSV color saturation eliminates glass background, coverslip bubbles, and surgical pen markings.
+
+### 3. WSI Patch Generation with TIAToolbox ($512\times 512$)
+* Process gigapixel slides using **TIAToolbox** at native $20\times$ objective magnification ($0.5\,\mu\text{m/pixel}$).
+* Slide tiling generates non-overlapping **$512\times 512$ pixel patches**.
+* Automated edge and cellularity filtering discards empty background and out-of-focus tiles, creating a compact patch directory per slide.
+
+### 4. Nuclear Segmentation & Cell Classification via HoVer-Net
+* Standard bounding-box detectors (e.g., YOLO) fail in hypercellular TNBC with overlapping cell clusters.
+* We employ **HoVer-Net** (Horizontal and Vertical distance gradients), which models distance vectors from nuclear centroids to separate overlapping nuclei at single-pixel precision.
+* Simultaneously performs 4-class nuclear phenotyping:
+  1. **Neoplastic / Epithelial cells** (Malignant tumor cells)
+  2. **Stromal cells** (Fibroblasts / Cancer-Associated Fibroblasts [CAFs])
+  3. **Lymphocytes & Plasma cells** (Tumor-Infiltrating Lymphocytes [TILs])
+  4. **Endothelial cells** (Vascular microvessels)
+
+### 5. Spatial Triangulation Graphs & $k$-NN Proximity Networks
+* From segmented nuclear centroids $(x_i, y_i)$, spatial networks are constructed:
+  * **Delaunay Triangulation Graphs**: Characterizes cellular packing geometry, tissue density, and local neighborhood boundaries.
+  * **$k$-Nearest Neighbor ($k$-NN) Networks**: Quantifies local cell-type microenvironments across varying radii ($k \in \{5, 10, 20\}$).
+  * **Bipartite Proximity Graphs**: Direct spatial edges between immune cells (TILs) and stromal fibroblasts (CAFs).
+
+### 6. Quantitative TME Spatial Architecture Metrics
+From the spatial networks, we extract interpretable, mathematically rigorous tumor microenvironment metrics:
+* **Stromal-to-Tumor Ratio (STR)**: Proportion of stromal area and cell counts relative to total tumor cellularity.
+* **Intratumoral TILs (iTILs) vs. Stromal TILs (sTILs)**: Ratio of lymphocytes penetrating malignant epithelial nests vs. those sequestered within surrounding stroma.
+* **TIL Infiltration Depth & Exclusion Distance**: Minimum Euclidean distance from each TIL centroid to the nearest tumor nest perimeter ($\min_{j \in \text{Tumor}} \| \mathbf{x}_{\text{TIL}} - \mathbf{x}_j \|_2$).
+* **CAF Barrier Density**: Local spatial density of fibroblasts along the invasive tumor-stroma boundary (peritumoral fibroblast cuffing).
+
+### 7. Architectural Deep Feature Embeddings via Foundation ViT (>100M Tiles)
+* While HoVer-Net extracts cellular counts and coordinates, tissue architecture (e.g., collagen fiber orientation, ECM remodeling) is captured via state-of-the-art **Pathology Vision Transformers (ViT)** pretrained on **>100 million histology tiles** (e.g., Mahmood Lab's `UNI` / `CONCH`).
+* Generates rich 1024-D feature representations for every $512\times 512$ patch, capturing macro-architectural context complementary to graph metrics.
+
+### 8. Multimodal *sFRP4* mRNA Expression Integration *(Active Research)*
+* Extract continuous *sFRP4* mRNA expression normalized to $\log_2(\text{RSEM} + 1)$.
+* **Dual-Track Modeling**:
+  * **Track A (Interpretable Spatial Regression)**: Spearman rank correlation and Elastic Net regularized regression to identify which spatial TME metrics (e.g., CAF barrier density, TIL exclusion distance) predict *sFRP4* levels.
+  * **Track B (Weakly-Supervised Attention-MIL)**: Bag-level Multiple Instance Learning (Attention-MIL / CLAM) where slide-level *sFRP4* status trains patch attention weights:
+    $$a_i = \frac{\exp\left(\mathbf{w}^T \left(\tanh(\mathbf{V}\mathbf{h}_i^T) \odot \text{sigm}(\mathbf{U}\mathbf{h}_i^T)\right)\right)}{\sum_{j=1}^N \exp\left(\mathbf{w}^T \left(\tanh(\mathbf{V}\mathbf{h}_j^T) \odot \text{sigm}(\mathbf{U}\mathbf{h}_j^T)\right)\right)}$$
+  * Continuous prediction is complemented by tertile classification (Top 33% *sFRP4*^High vs. Bottom 33% *sFRP4*^Low), avoiding noisy median-split boundaries.
+* *Active Research Focus*: Cross-attention multimodal fusion transformers fusing graph topological descriptors and ViT architectural embeddings into a unified patient representation.
+
+### 9. Spatial Biomarkers, Attention Heatmaps & Signature Tilings
+* **WSI Attention Heatmaps**: Patch attention weights $a_i$ are projected back onto slide $(x, y)$ coordinates to visualize whole-slide regions driving molecular predictions.
+* **Histological Ground-Truthing**: High-attention tiles ($a_i > 90\text{th percentile}$) are overlaid with HoVer-Net segmentations to verify whether the model is attending to biological CAFs, desmoplasia, and collagen bands.
+* **Transcriptomic Signature Corroboration**: Correlate *sFRP4* and high-attention patches with established gene expression signatures:
+  * **ESTIMATE** Stromal and Immune Scores.
+  * **CAF Markers**: *ACTA2* ($\alpha$-SMA), *FAP*, *COL1A1*, *VIM*.
+  * **TGF-$\beta$ Signaling & Epithelial-Mesenchymal Transition (EMT)** pathways.
+
+### 10. External Clinical Validation & Survival Modeling via METABRIC *(Active Research)*
+* Independent external validation on the **METABRIC TNBC cohort** ($n = 673$ patients with mature long-term clinical follow-up >10–15 years).
+* **Multimodal Consensus Clustering**:
+  * Discover recurrent TNBC microenvironment subtypes:
+    1. *sFRP4*^High Desmoplastic-Excluded (Dense CAF encapsulation, excluded TILs, aggressive).
+    2. *sFRP4*^Low Immunogenic-Inflamed (High iTILs, minimal stroma, favorable prognosis).
+    3. *sFRP4*^Low Proliferative Basal (High mitotic rate, epithelial sheets).
+* **Survival Modeling**:
+  * Kaplan-Meier survival curves with log-rank testing for Overall Survival (OS) and Relapse-Free Survival (RFS).
+  * Multivariate Cox Proportional Hazards regression adjusting for clinical confounders (Age, Nottingham Prognostic Index [NPI], tumor size, and nodal status).
 
 ---
 
 ## 📂 Repository Structure
 
-The layout of the codebase is structured as follows:
-
-*   **`src/`**: Primary pipeline source code.
-    *   **[src/loader/](file:///c:/Users/sshau/Documents/TNBC/src/loader)**: Handles raw dataset loading and local SQL database warehousing.
-        *   [base.py](file:///c:/Users/sshau/Documents/TNBC/src/loader/base.py): Base class defining the dataset loader interface.
-        *   [tcga.py](file:///c:/Users/sshau/Documents/TNBC/src/loader/tcga.py): Fetches TCGA clinical, mutation, and WSI metadata via cBioPortal and GDC APIs.
-        *   [cptac.py](file:///c:/Users/sshau/Documents/TNBC/src/loader/cptac.py): Pulls and standardizes clinical, mutation, proteomic, and transcriptomic matrices for CPTAC-Breast.
-        *   [database.py](file:///c:/Users/sshau/Documents/TNBC/src/loader/database.py): Manages saving data to SQLite (`patient_database.db`) and compressed expression matrices (`.csv.gz`).
-    *   [cohort_molecular_extraction.py](file:///c:/Users/sshau/Documents/TNBC/src/cohort_molecular_extraction.py): Selects the TNBC subset (ER-/PR-/HER2-) and extracts patient-specific molecular profiles.
-    *   [wsi_download_qc.py](file:///c:/Users/sshau/Documents/TNBC/src/wsi_download_qc.py): Downloads high-resolution WSI `.svs` slides using concurrent chunked Range requests, performs background subtraction, runs Laplacian blur filtering, and extracts tissue patches.
-    *   [uni_feature_extraction.py](file:///c:/Users/sshau/Documents/TNBC/src/uni_feature_extraction.py): Runs patches through Mahmood Lab's `UNI` pathology foundation model (or a fallback ViT) to extract 1024-D feature representations.
-    *   [attention_mil.py](file:///c:/Users/sshau/Documents/TNBC/src/attention_mil.py): Implements a gated Attention-based Multiple Instance Learning (Attention MIL) network in PyTorch to classify patient slides.
-    *   [histology_features.py](file:///c:/Users/sshau/Documents/TNBC/src/histology_features.py): Segments tiles into tumor/stroma using HED color space, extracts morphological features, builds spatial KNN tile graphs, and extracts topological metrics (e.g. clustering coefficient, path length).
-    *   [feature_fusion.py](file:///c:/Users/sshau/Documents/TNBC/src/feature_fusion.py): Fuses clinical, RNA-seq, proteomic, mutation status, graph-based histology features, and bag-level WSI embeddings into a single consolidated matrix.
-    *   [run_pipeline.py](file:///c:/Users/sshau/Documents/TNBC/src/run_pipeline.py): The main command-line entry point orchestrating all pipeline phases.
-*   **`tests/`**: Suite of automated tests.
-    *   [generate_mock_data.py](file:///c:/Users/sshau/Documents/TNBC/tests/generate_mock_data.py): Synthesizes mock clinical and molecular tables, and generates small dummy images to test the pipeline end-to-end locally.
-    *   [test_cohort_molecular_extraction.py](file:///c:/Users/sshau/Documents/TNBC/tests/test_cohort_molecular_extraction.py): Validates TNBC cohort query and SQL extraction.
-    *   [test_features_mil.py](file:///c:/Users/sshau/Documents/TNBC/tests/test_features_mil.py): Validates Attention MIL forward pass, feature extraction logic, and multi-modal feature fusion.
-    *   [test_wsi_download_qc.py](file:///c:/Users/sshau/Documents/TNBC/tests/test_wsi_download_qc.py): Validates WSI chunk downloading, thumbnail extraction, tissue segmentation, and tiling.
-*   **`requirements.txt`**: Project dependency definitions.
-*   **`.gitignore`**: Defines ignored patterns (e.g. local data directories, output slides, large test files, `.DS_Store`).
+```
+TNBC/
+├── README.md                          # Project overview, 10-step approach & quickstart
+├── DEFENSE_HANDBOOK.md                # Comprehensive thesis/defense guide with Q&A
+├── PHASE1_EXPLANATION.md              # Technical specifications for Phase 1 cohort curation
+├── requirements.txt                   # Environment and library dependencies
+├── src/
+│   ├── __init__.py
+│   ├── phase1_cohort_curation.py      # TCGA & METABRIC cohort filter, sFRP4 extraction, slide QC
+│   └── phase1_wsi_downloader.py       # Automated missing WSI retrieval via GDC Client
+├── tools/
+│   └── gdc-client.exe                 # Official NCI GDC data transfer tool
+├── data/                              # Raw cohort matrices and clinical files (git-ignored)
+│   ├── brca_tcga_pan_can_atlas_2018/  # TCGA Pan-Cancer Atlas clinical & molecular data
+│   ├── brca_metabric/                 # METABRIC clinical & microarray expression data
+│   └── wsi/                           # Downloaded Whole Slide Images (.svs)
+└── output/
+    └── phase1_cohort/                 # Curation outputs & master analytical tables
+        ├── tcga_tnbc_cohort_master.csv
+        ├── metabric_tnbc_cohort_master.csv
+        ├── wsi_quality_control_report.csv
+        └── phase1_cohort_summary.json
+```
 
 ---
 
 ## ⚙️ Setup and Installation
 
-### Prerequisites
-1.  **OpenSlide**: Whole slide processing relies on the native `OpenSlide` C library.
-    *   **Windows**: Download binaries from [OpenSlide Windows Binaries](https://openslide.org/download/) and add them to your system PATH.
-    *   **macOS / Linux**: Install via package managers (e.g. `brew install openslide` or `sudo apt-get install openslide-tools`).
-2.  **Environment Variables**: Create a `.env` file in the root folder. If you plan to run feature extraction with the `MahmoodLab/UNI` model, provide a Hugging Face Hub token with access privileges:
-    ```env
-    HF_TOKEN=your_huggingface_token_here
-    ```
+### 1. Prerequisites
+* **Python 3.10+**
+* **OpenSlide**: Whole slide processing relies on native OpenSlide C libraries:
+  * **Windows**: Download [OpenSlide Windows Binaries](https://openslide.org/download/) and add `bin/` to your system `PATH`, or use `openslide-bin` included in `requirements.txt`.
+  * **Linux**: `sudo apt-get install openslide-tools`
+  * **macOS**: `brew install openslide`
 
-### Installation
-Clone this repository and install python packages:
+### 2. Environment Setup
+Clone the repository and install dependencies:
 ```bash
+git clone https://github.com/shaunbenedict/TNBC.git
+cd TNBC
+
+# Create virtual environment
+python -m venv .venv
+# Windows:
+.venv\Scripts\activate
+# Linux/macOS:
+source .venv/bin/activate
+
+# Install required packages
 pip install -r requirements.txt
 ```
 
----
-
-## 🚀 Usage Guide
-
-### 1. Generate Mock Data (For local dry runs & testing)
-Before running the pipeline on massive clinical cohorts, generate synthetic dummy data in the `mock_data` and `mock_output` directories:
-```bash
-python tests/generate_mock_data.py
+### 3. Environment Variables (Optional for Foundation Models)
+If using Hugging Face Hub hosted pathology foundation models (`MahmoodLab/UNI` or `CONCH`), create a `.env` file in the root directory:
+```env
+HF_TOKEN=your_huggingface_user_access_token
 ```
-
-### 2. Run the Pipeline Orchestration
-The main CLI tool is [src/run_pipeline.py](file:///c:/Users/sshau/Documents/TNBC/src/run_pipeline.py). It offers granular control over which phases run.
-
-| Command Option | Phase Description |
-| :--- | :--- |
-| `--run-loader` | Run Phase 1: Load and standardize TCGA-BRCA and CPTAC datasets into SQLite DB. |
-| `--run-feature-extraction` | Run Phase 8: Run deep feature extraction (UNI embeddings) on patches. |
-| `--run-attention-mil` | Run Phase 9: Train Gated Attention MIL model using extracted embeddings. |
-| `--run-histology-features` | Run Phase 10: Extract hand-crafted morphology & graph-topology histology features. |
-| `--run-feature-fusion` | Run Phase 11: Fuse clinical, mutation, RNA, protein, histology, and MIL embeddings. |
-
-#### Complete Run (Using Mock Data)
-```bash
-python src/run_pipeline.py --data-dir mock_data --output-dir mock_output/standardized_db --patches-dir mock_output/patches_512 --features-dir mock_output/features --cohort-dir mock_output/cohort_extraction --mock-embeddings --run-loader --run-feature-extraction --run-attention-mil --run-histology-features --run-feature-fusion
-```
-
-### 3. Run Individual Pipeline Phases
-
-*   **Cohort Selection and Molecular Extraction**:
-    ```bash
-    python src/cohort_molecular_extraction.py --db-dir output/standardized_db --output-dir output/cohort_extraction
-    ```
-*   **WSI Downloader & QC/Tiling Pipeline**:
-    ```bash
-    python src/wsi_download_qc.py --db-dir output/standardized_db --cohort-dir output/cohort_extraction --slides-dir output/wsi --patches-dir output/patches_512
-    ```
-*   **Histology Morphological & Graph Features**:
-    ```bash
-    python src/histology_features.py --patches-dir output/patches_512 --features-dir output/features
-    ```
-*   **Feature Fusion**:
-    ```bash
-    python src/feature_fusion.py --db-dir output/standardized_db --features-dir output/features --output-dir output/features
-    ```
 
 ---
 
-## 🧪 Testing Suite
+## 🚀 Quickstart & Pipeline Execution
 
-Automated unit and integration tests are located in the `tests/` directory.
-
-To run all tests:
+### Phase 1: Cohort Selection, Harmonization & Slide QC
+Run the end-to-end Phase 1 cohort curation to parse TCGA and METABRIC datasets, audit local slides, and generate master analysis tables:
 ```bash
-pytest
+python src/phase1_cohort_curation.py
 ```
-To run a specific test suite:
+Outputs generated in `output/phase1_cohort/`:
+* `tcga_tnbc_cohort_master.csv`: Harmonized TCGA TNBC cohort with paired continuous and tertile *sFRP4* expression.
+* `metabric_tnbc_cohort_master.csv`: Independent validation cohort with long-term survival metrics.
+* `wsi_quality_control_report.csv`: Slide dimensions, MPP resolution, and diagnostic vs. frozen section classification.
+* `gdc_manifest_missing_tnbc.txt`: GDC manifest for any missing cohort WSIs.
+
+### Missing Slide Automated Recovery (GDC Client)
+To download missing diagnostic WSIs directly using the multi-threaded GDC client:
 ```bash
-pytest tests/test_features_mil.py
+python src/phase1_wsi_downloader.py
 ```
 
-> [!IMPORTANT]
-> The test suite is designed to run automatically against synthesized mock datasets generated by `generate_mock_data.py`. No API calls or heavy slide downloads are performed during testing.
+---
+
+## 🔬 Active Research Areas
+
+* [ ] **Multimodal Fusion Architectures**: Comparing Early vs. Late vs. Cross-Attention Fusion of HoVer-Net spatial topology graphs with Foundation ViT (UNI) embeddings.
+* [ ] **Spatial Transcriptomic Validation**: Comparing bulk RNA-seq deconvolution with 10x Visium / CosMx breast spatial transcriptomics datasets.
+* [ ] **METABRIC Cross-Platform Harmonization**: Refining z-score normalization and single-sample Gene Set Enrichment Analysis (ssGSEA) to map WSI spatial signatures across microarray cohorts.
+
+---
+
+## 📖 Key Documentation
+
+* [Phase 1 Explanation](file:///c:/Users/sshau/Documents/TNBC/PHASE1_EXPLANATION.md): In-depth walkthrough of clinical filtering, *sFRP4* tertiles, and GDC slide QC.
+* [Defense Handbook](file:///c:/Users/sshau/Documents/TNBC/DEFENSE_HANDBOOK.md): Comprehensive defense answers, mathematical formulas, and biological justifications.
