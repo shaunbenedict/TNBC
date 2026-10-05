@@ -9,3 +9,7 @@ mock_data/
 mock_cohort_extraction/
 scratch/
 .DS_Store
+
+.env
+
+tools/
