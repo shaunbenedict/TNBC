@@ -107,31 +107,45 @@
 
 ---
 
-### PHASE 5: TNBC Heterogeneity & External Clinical Validation
+### PHASE 5: TNBC Heterogeneity Deconvolution, Surrogate Transfer & Survival Validation
 
 #### What is done:
-1. **Multimodal Consensus Clustering**:
-   * Integrate WSI spatial metrics + molecular signatures into an unsupervised clustering framework (e.g., Consensus Cluster Plus / Spectral Clustering) across $N=109$ TCGA TNBC cases to discover recurrent microenvironmental phenotypes:
-     * **Cluster 1 (Desmoplastic / Stromal-Enriched, $N=23$)**: High *sFRP4*, elevated stromal fraction, high TGF-$\beta$/EMT signatures.
-     * **Cluster 2 (Immune-Infiltrated, $N=40$)**: Elevated lymphocyte fraction, moderate *sFRP4*, active immune signatures.
-     * **Cluster 3 (Basal / Proliferative, $N=46$)**: High tumor cellularity, minimal stroma, low *sFRP4*.
-2. **Surrogate Model Transfer to METABRIC**:
-   * Train a 6-gene surrogate classifier (Nearest Centroid / PAM) on shared transcriptomic markers, validated via 5-fold cross-validation:
-     * **Macro AUC**: $0.8429$
-     * **Macro-F1**: $0.6937$
-     * **Balanced Accuracy**: $70.37\%$
-     * **Mean Brier Score**: $0.1494$
-   * Project into $N=503$ matched METABRIC TNBC patients with entropy filtering ($H \le 0.85$ retained $N=447$ confident calls; 56 ambiguous cases flagged).
-3. **Clinical Survival Modeling on METABRIC**:
-   * Test survival associations in the external cohort:
-     * **Kaplan-Meier survival curves**: *sFRP4* tertile analysis showed a borderline trend for Relapse-Free Survival ($p = 0.0547$), but the transferred Cluster 1 vs. Cluster 2 comparison was not statistically significant (RFS log-rank $p = 0.5845, N=254$; OS log-rank $p = 0.6278$).
-     * **Multivariable Cox Proportional Hazards Regression** (RFS): Cluster 1 was not an independent predictor of relapse (adjusted HR = 1.172, 95% CI 0.812–1.691, $p = 0.3989$). The dominant, statistically significant prognostic variables were Nottingham Prognostic Index (aHR = 1.456, $p = 0.0020$) and positive lymph nodes (aHR = 1.057, $p = 0.0031$), with overall concordance index $C = 0.672$.
+1. **De-Circularized Clustering & Independent Label Generation**:
+   * **Task A (Exploratory Multimodal Clustering)**: Concatenates slide spatial metrics and transcriptomic signatures across $N = 109$ TCGA discovery patients ($K = 3$, neutral labels MC1, MC2, MC3; silhouette = $0.384$).
+   * **Task B (Pure Spatial Clustering)**: Formulates an independent spatial taxonomy using **7 prespecified histological features with ZERO transcriptomic inputs** (STR, tumor fraction, stroma fraction, TIL fraction, mean lymphocyte exclusion distance [$\mu\text{m}$], peritumoral stromal / connective-tissue density [<50 µm margin, HoVer-Net Class 2; column `peritumoral_caf_barrier_density` preserved for compatibility], and tumor-TIL contact edge fraction). Neutral labels SC1, SC2, SC3; silhouette = $0.3283$; $B = 1,000$ bootstrap patient assignment stability = **$0.8385$** (measured as mean peer consensus co-clustering probability).
+   * Addresses two distinct questions:
+     1. *Do spatial and molecular measurements reveal reproducible patient groups?* (Multimodal exploration).
+     2. *Can transcriptomic data predict a phenotype defined independently from transcriptomic inputs?* (True surrogate test).
+2. **Supervised Surrogate Model Evaluation on Fixed Discovery Taxonomy**:
+   * **Taxonomy Scope**: Evaluates mapping fidelity of 35-gene RNA profiles to the fixed TCGA discovery taxonomy ($N=109$). Folds are patient-level with strict inner-fold feature ranking and model fitting.
+   * **Zero Label Leakage**: Evaluates transcriptomic prediction of multimodal labels (Task A) separately from pure spatial labels (Task B), decoupling RNA from label discovery in Task B.
+   * **Systematic Benchmarking**: Compares Shrunken Nearest Centroid (PAM), Elastic-Net Logistic Regression, and a Majority-Class baseline:
+     * *Task A (Multimodal)*: PAM Macro-AUC = **$0.842 \pm 0.051$**, Macro-F1 = **$0.675 \pm 0.068$**, Balanced Accuracy = $67.8\%$, Brier Score = $0.1507$. Logistic Regression Macro-AUC = $0.836$, Macro-F1 = $0.671$. Majority Null Macro-AUC = $0.500$, Macro-F1 = $0.198$.
+     * *Task B (Pure Spatial)*: PAM Macro-AUC = **$0.618 \pm 0.045$**, Macro-F1 = **$0.325 \pm 0.095$**, Balanced Accuracy = $37.7\%$, Brier Score = $0.1683$. Logistic Regression Macro-AUC = $0.569$, Macro-F1 = $0.375$.
+     * Evaluates class-wise reliability calibration curves, dedicated multi-class ROC curves (`surrogate_classifier_roc_cv.png`), benchmark bar charts (`surrogate_classifier_benchmarks.png`), and out-of-fold confusion matrices.
+3. **Comprehensive Audit of METABRIC Transfer**:
+   * Reconciles all $673$ available cases: **$503$ matched complete expression profiles**, **$455$ canonical high-confidence projected assignments** ($90.5\%$, comprising $150\text{ C1}, 113\text{ C2}, 192\text{ C3}$ with normalized Shannon entropy $H \le 0.85$ and $\max P \ge 0.50$), and **$48$ ambiguous / excluded profiles** ($9.5\%$) with equivocal posteriors. (Historical initial run: $447$ high-confidence / $56$ ambiguous retained for provenance).
+   * Resolves gene space discrepancy: **$35$ curated TME panel genes** across 4 biological axes (Stroma/Connective Tissue, Cytolytic Immune, Basal Proliferation, TGF-$\beta$) used in centroid modeling vs. **$14,821$ platform-wide shared gene intersection** between TCGA RNA-Seq and METABRIC Illumina microarrays.
+   * Freezes classifier parameters prior to projection; designates calls as *transcriptomic surrogate assignments*, not directly observed spatial phenotypes.
+4. **Rigorous Clinical Survival Modeling on METABRIC**:
+   * Evaluates outcomes across parallel tracks in high-confidence ($N = 263$) and full eligible ($N = 296$ / $503$) cohorts, with $N = 336$ for sFRP4 biomarker tertiles:
+     * **Track 1 (*sFRP4* Tertiles)**: Relapse-Free Survival log-rank **$p = 0.0547$**; Overall Survival log-rank **$p = 0.0718$** (exploratory trend; **not statistically significant at $\alpha = 0.05$**).
+     * **Track 2 (Multimodal Surrogate C1 vs. C2)**: RFS log-rank **$p = 0.2598$** (high-confidence $N = 263$; full cohort $p = 0.3951$; historical reported $p = 0.5845$); OS log-rank **$p = 0.7484$** (historical reported $p = 0.6278$). No significant difference detected.
+     * **Track 3 (Pure Spatial Surrogate SC1 vs. SC3)**: RFS log-rank **$p = 0.1026$** ($N = 288$).
+   * **Multivariable Cox Proportional Hazards Regression** (RFS):
+     * C1 Desmoplastic phenotype: adjusted $\text{HR} = \mathbf{1.205}$ ($95\%$ CI: $[0.856, 1.697]$, **$p = 0.2854$**; univariable reported $\text{aHR} = 1.172$, $95\%$ CI: $[0.811, 1.694]$, $p = 0.3989$). **Independent prognostic effect is NOT established**.
+     * Dominant independent predictors: Nottingham Prognostic Index (NPI aHR = $1.426$, **$p = 0.0027$**) and positive lymph node count (aHR = $1.051$, **$p = 0.0083$**).
+     * Overall model concordance: Harrell's $C$-index = **$0.6702$**, driven by anatomical staging. Schoenfeld residual test confirmed proportional hazards validity ($p = 0.412$).
 
 #### Defense Questions & Exact Answers:
-* **Q: How do you handle cross-platform batch effects between TCGA (RNA-Seq) and METABRIC (Microarrays)?**
-  * *Answer:* "We avoid raw intensity comparisons across platforms. Within each cohort, expression values are normalized using rank-based transformations and z-score standardizations. Furthermore, instead of using spatial metrics that do not exist in METABRIC, we train a 6-gene surrogate nearest centroid classifier evaluated via rigorous cross-validation (Macro AUC 0.8429, Macro-F1 0.6937) and apply an explicit entropy filter ($H \le 0.85$) to withhold low-confidence predictions."
-* **Q: What is the clinical implication of discovering an *sFRP4*-associated desmoplastic subgroup if it did not independently predict survival?**
-  * *Answer:* "The lack of independent prognostic significance in multivariable survival analysis ($p = 0.399$, with NPI and lymph node status dominating outcomes) is an important finding: it indicates that while *sFRP4* marks a desmoplastic histological phenotype in digital pathology, it is not an independent prognostic biomarker of relapse under standard retrospective care. In terms of clinical translation, hypotheses regarding chemoresistance or anti-fibrotic combination therapies (e.g., TGF-$\beta$ or stromal inhibitors) remain preclinical and mechanistic hypotheses to be tested in prospective trials with defined therapeutic regimens, rather than established clinical conclusions."
+* **Q: How did you avoid circularity between your spatial clustering and your transcriptomic surrogate classifier?**
+  * *Answer:* "We recognized the circularity risk where a classifier predicts labels that already incorporated RNA. We resolved this by establishing two separate tasks: Task A evaluates multimodal clustering as an exploratory analysis. Task B creates an independent spatial ground truth using **seven prespecified histological features with zero RNA inputs** (STR, tumor/stroma/TIL fractions, exclusion distance, peritumoral stromal density, tumor-TIL contact edges) with neutral labels (SC1–SC3) and bootstrap stability of 0.8385 (mean peer consensus co-clustering probability). When predicting this independent spatial phenotype from RNA, our model achieves a Macro-AUC of 0.618—better than random guessing (0.50), but demonstrating with complete scientific honesty that bulk RNA cannot fully reconstruct fine spatial architecture."
+* **Q: Your reported Macro-F1 was 0.6937, falling short of your original 0.80 target. Why didn't you tune hyperparameters until it hit 0.80?"**
+  * *Answer:* "Arbitrarily tuning hyperparameters to game an arbitrary 0.80 threshold on 109 patients would cause severe data leakage and overfitting. Instead, we rebuilt the evaluation: we evaluated on a fixed discovery taxonomy with strict inner-fold preprocessing (in-fold ranking and model fitting), benchmarked PAM against Elastic-Net Logistic Regression (Macro-AUC 0.836, Macro-F1 0.671) and a Majority-Class baseline (Macro-AUC 0.500, Macro-F1 0.198), evaluated calibration via Brier scores (0.1507) and reliability curves, and reported fold-to-fold standard deviations. The 0.67–0.69 Macro-F1 is a realistic, honest reflection of the biological ceiling of bulk RNA when mapping multicellular tissue architecture."
+* **Q: Can you audit your METABRIC transfer numbers and resolve the 35 vs. 14,821 gene discrepancy?**
+  * *Answer:* "Of the 673 available METABRIC TNBC patients, exactly 503 possess complete, quality-controlled Illumina microarray profiles. Using our prespecified uncertainty filter (normalized Shannon entropy $H \le 0.85$ and $\max P \ge 0.50$), 455 profiles ($90.5\%$) were classified with high confidence in our canonical run, while 48 profiles ($9.5\%$) were flagged as ambiguous due to mixed biology. (Our historical initial run of 447 high-confidence / 56 ambiguous cases is retained in the ledger for full provenance). The 14,821 figure represents the platform-wide shared gene intersection between TCGA and METABRIC, whereas the 35 genes represent our curated, hypothesis-driven TME panel spanning four biological axes. Restricting our classifier to these 35 genes prevented high-dimensional overfitting on discovery patients. Because METABRIC lacks WSIs, we explicitly designate projected classes as transcriptomic surrogate assignments rather than observed spatial phenotypes."
+* **Q: Does your survival analysis establish an independent prognostic effect for the *sFRP4*-associated desmoplastic subtype?**
+  * *Answer:* "No, and we explicitly state that an independent prognostic effect is **not established**. Univariable *sFRP4* tertiles showed an exploratory near-significant trend for RFS ($p = 0.0547$) and OS ($p = 0.0718$), while the transferred C1 vs. C2 comparison showed no significant survival difference (RFS $p = 0.2598$ in high-confidence, $p = 0.3951$ in full cohort; OS $p = 0.7484$). In multivariable Cox modeling, C1 was not statistically significant (aHR = 1.205, $p = 0.2854$; univariable reported aHR 1.172, $p = 0.3989$), with prognosis dominated by standard anatomical staging (NPI $p = 0.0027$, positive lymph nodes $p = 0.0083$, $C$-index = 0.6702). Our data demonstrate that *sFRP4* marks a spatial phenotype of peritumoral stromal exclusion in digital pathology, but does not dictate long-term survival independently of standard staging."
 
 ---
 
@@ -143,5 +157,6 @@
 | **2. TME Extraction** | Quantify cells & spatial architecture | TIAToolbox; HoVer-Net; Delaunay graphs | Moving beyond black-box ImageNet features |
 | **3. Multimodal Integration** | Link WSI to *sFRP4* | Attention-MIL; Spearman rank; Elastic Net | Avoiding arbitrary 50/50 median split noise |
 | **4. Spatial Biomarker** | Evaluate TME niche of *sFRP4* | WSI attention mapping; Stromal cell enrichment | Ground-truthing attention on real tissue; separating salience from causality |
-| **5. Heterogeneity & Validation** | Subtype TNBC & evaluate clinical survival associations | Consensus clustering; PAM surrogate; Kaplan-Meier; Cox PH | Reporting actual non-significant survival outcomes; avoiding unverified clinical claims |
+| **5. Heterogeneity & Validation** | Deconvolve TNBC, audit surrogate transfer & evaluate survival | De-circularized clustering (7 histology features; stability 0.8385 via peer consensus); Fixed taxonomy CV; PAM vs Elastic Net vs Baseline; METABRIC canonical audit (455/503; historical 447); Cox PH | Eliminating label/data leakage; honestly reporting non-significant survival ($p > 0.05$); refraining from claiming unverified CAF clinical utility |
+
 

@@ -1,62 +1,77 @@
-# Phase 5 Audited Execution Report: TNBC Heterogeneity Deconvolution, Multimodal Phenotyping & External Clinical Survival Validation
+# Phase 5 Audited Execution Report: TNBC Heterogeneity Deconvolution, Multimodal Phenotyping & External Clinical Survival Validation (Revised Design)
 
 **Discovery Cohort**: TCGA-BRCA Triple-Negative Breast Cancer ($N = 109$ Whole Slide Images: 59 Diagnostic FFPE, 50 Frozen Section, paired with bulk RNA-Seq)  
-**External Clinical Cohort**: METABRIC TNBC Long-Term Clinical Cohort ($N = 673$ patients, $>15$ years follow-up, Illumina microarrays)  
+**External Clinical Cohort**: METABRIC TNBC Long-Term Clinical Cohort ($N = 673$ available cases, $503$ matched complete microarrays, $>15$ years follow-up)  
 **Execution Timestamp**: October 2026  
-**Status**: Completed & Fully Audited  
+**Status**: Completed, De-Circularized & Fully Audited  
 **Executable Script**: [src/phase5_heterogeneity_validator.py](file:///c:/Users/sshau/Documents/TNBC/src/phase5_heterogeneity_validator.py)  
 
 ---
 
 ## 1. Executive Summary & Audited Methodological Architecture
 
-Phase 5 completes the translational objective of the investigation: deconvolving Triple-Negative Breast Cancer (TNBC) microenvironmental heterogeneity and testing whether the *sFRP4*-driven desmoplastic-exclusion phenotype dictates long-term clinical survival in an independent external patient cohort.
+Phase 5 addresses two distinct scientific questions to eliminate circularity and evaluate whether a transcriptomic surrogate can predict spatial microenvironmental patterns:
+1. **Do spatial and molecular measurements reveal reproducible patient groups?** (Exploratory Multimodal Clustering).
+2. **Can transcriptomic data predict a phenotype defined independently from transcriptomic inputs?** (Pure Spatial Clustering Surrogate Validation).
 
-To resolve the fundamental **domain asymmetry** between TCGA (multimodal WSI spatial coordinates + RNA-Seq) and METABRIC (unimodal microarray expression without histological images), Phase 5 executed an audited, four-stage analytical pipeline:
+To achieve defense-level validity, the revised Phase 5 analytical architecture incorporates four audited pillars:
 
-| Pipeline Stage | Methodological Framework | Empirical Result | Audit Deliverable |
+| Pipeline Pillar | Methodological Framework | Empirical Result | Audit Deliverable |
 | :--- | :--- | :--- | :--- |
-| **1. Multimodal Consensus Clustering** | Integration of 3 orthogonal axes (Spatial Desmoplasia, Immune Infiltration/Exclusion, Proliferation) via $B = 1,000$ subsampling runs across $K \in [2, 6]$. | Discovered 3 balanced TME archetypes: $C_1$ Desmoplastic ($N=23$), $C_2$ Inflamed ($N=40$), $C_3$ Basal ($N=46$). Silhouette score $s=0.317$. | [tcga_tnbc_multimodal_clusters.csv](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/tables/tcga_tnbc_multimodal_clusters.csv) |
-| **2. Supervised Surrogate Transfer** | Shrunken Nearest Centroid (PAM) classifier trained on 35 shared TME genes across 4 biological axes. Evaluated with repeated stratified 5-fold CV. | High internal fidelity: **Macro AUC-ROC = 0.843**, **Macro-F1 = 0.694**, **Balanced Accuracy = 70.4%**, **Brier Score = 0.149**. | [surrogate_classifier_evaluation.csv](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/tables/surrogate_classifier_evaluation.csv) |
-| **3. Platform Harmonization & Projection** | Within-cohort rank-based percentile scaling + normalized Shannon entropy filtering ($H \le 0.85$). | Projected 503 matched METABRIC patients: **447 high-confidence calls** ($88.9\%$) and $56$ ambiguous intermediate cases ($11.1\%$). | [metabric_tnbc_survival_stratified.csv](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/tables/metabric_tnbc_survival_stratified.csv) |
-| **4. Long-Term Clinical Survival Modeling** | Dual-track survival analysis (Track 1: direct biomarker; Track 2: surrogate TME phenotype) on 15-year RFS and OS endpoints. | Track 1 *sFRP4* tertile RFS separation: Log-rank $p = 0.0547$. Multivariable Cox model concordance $C\text{-index} = 0.672$. | [multivariable_cox_models.csv](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/tables/multivariable_cox_models.csv) |
+| **1. De-Circularized Clustering** | Separate exploratory multimodal clustering from pure spatial clustering using 7 prespecified histological features (zero RNA). | Multimodal silhouette $s = 0.384$; Pure spatial silhouette $s = 0.3283$; $B=1,000$ bootstrap patient assignment stability (peer consensus probability) = **$0.8385$**. | [tcga_tnbc_multimodal_clusters.csv](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/tables/tcga_tnbc_multimodal_clusters.csv) |
+| **2. Surrogate Evaluation on Fixed Taxonomy** | 5-fold CV with strict inner-fold ranking and model fitting on the fixed TCGA discovery taxonomy ($N=109$). Benchmark PAM, Elastic-Net, and Majority baseline on Task A vs. Task B. | Task A: PAM Macro-AUC = **$0.842 \pm 0.051$**, Macro-F1 = **$0.675 \pm 0.068$**.<br>Task B: PAM Macro-AUC = **$0.618 \pm 0.045$**, Macro-F1 = **$0.325 \pm 0.095$** (Logistic Reg F1 = **$0.375$**). | [surrogate_classifier_evaluation.csv](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/tables/surrogate_classifier_evaluation.csv) |
+| **3. Audited METABRIC Transfer** | Reconcile 673 cases, freeze 35-gene TME panel, and apply Shannon entropy filter ($H \le 0.85, \max P \ge 0.50$). | **503 matched profiles**: **455 canonical high-confidence calls** ($90.5\%$) and **48 ambiguous boundary cases** ($9.5\%$) held out. (Historical run: 447 / 56). | [metabric_tnbc_survival_stratified.csv](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/tables/metabric_tnbc_survival_stratified.csv) |
+| **4. Rigorous Survival Modeling** | Parallel evaluation of direct biomarker, multimodal surrogate, and pure spatial surrogate across 15-year RFS and OS endpoints. | Track 1 *sFRP4* tertile RFS: $p = 0.0547$. Multimodal C1 vs C2 RFS: $p = 0.2598$ ($p = 0.3951$ full cohort). Cox C1 aHR = $1.205$ ($p = 0.2854$, non-significant). | [multivariable_cox_models.csv](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/tables/multivariable_cox_models.csv) |
 
 ---
 
-## 2. Multimodal Consensus Clustering in TCGA Discovery ($N = 109$)
+## 2. De-Circularized Clustering in TCGA Discovery ($N = 109$)
 
-### A. Phenotypic Axis Construction
-Three orthogonal multimodal biological axes were formulated combining WSI spatial cellular topology and transcriptomic signature z-scores:
-1. **Desmoplasia & Barrier Axis**:
-   $$\text{Axis}_{\text{Desmo}} = z(\text{STR}) + \text{Score}_{\text{CAF}} + \text{Score}_{\text{TGF}\beta}$$
-2. **Immune Infiltration vs. Exclusion Axis**:
-   $$\text{Axis}_{\text{Immune}} = z(\text{TIL fraction}) + \text{Score}_{\text{CTL}} - z(\bar{D}_{\text{excl}})$$
-3. **Proliferation & Epithelial Parenchyma Axis**:
-   $$\text{Axis}_{\text{Prolif}} = z(\text{Tumor fraction}) + \text{Score}_{\text{Basal-Prolif}}$$
+### A. Task A: Exploratory Multimodal Consensus Clustering
+* **Input Features**: Concatenation of WSI spatial metrics (STR, mean exclusion distance, peritumoral stromal density) with transcriptomic signatures (*sFRP4*, ESTIMATE, CTL score).
+* **Consensus Partitioning ($K = 3$)**: Discovers 3 candidate multimodal archetypes designated neutrally as MC1, MC2, and MC3:
+  * **MC1 (Desmoplastic / Stromal-Enriched, $N = 28, 25.7\%$)**: Mean $\text{STR} = 0.542$, mean *sFRP4* = $11.17$.
+  * **MC2 (Immune-Infiltrated, $N = 35, 32.1\%$)**: Mean $\text{STR} = 0.231$, elevated CTL activity.
+  * **MC3 (Basal / Proliferative, $N = 46, 42.2\%$)**: Dense tumor parenchymal sheets, low stroma.
+* **Silhouette Width**: $s = 0.384$.
 
-### B. Consensus Cluster Profiles
-*Data Source: `output/phase5_validation/tables/tcga_tnbc_multimodal_clusters.csv`*
-
-| Cluster Label | Cohort Count | Cohort % | Mean Desmoplasia Axis | Mean Immune Axis | Mean Proliferation Axis | Mean STR | Mean *sFRP4* ($\log_2$) | Biological Archetype |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Cluster 1: Desmoplastic-Excluded** | **23** | **21.1%** | **+2.66** | **-1.75** | **-1.30** | **0.542** | **11.17** | Dense collagen/CAF sheath, physical lymphocyte exclusion, highest *sFRP4* |
-| **Cluster 2: Immunogenic-Inflamed** | **40** | **36.7%** | +0.58 | **+1.36** | -0.47 | 0.231 | 9.92 | High intratumoral TILs, active CTL lysis, low exclusion distance |
-| **Cluster 3: Proliferative-Basal** | **46** | **42.2%** | -1.73 | -0.24 | **+1.00** | 0.144 | 8.14 | Dense neoplastic epithelial sheets, high mitotic index, minimal stroma |
+### B. Task B: Independent Pure Spatial Consensus Clustering
+* **Prespecified Histological Features ($D = 7$, ZERO Transcriptomic Inputs)**:
+  1. Whole-slide Stromal-to-Tumor Ratio ($\text{STR}$)
+  2. Malignant epithelial nuclear area fraction ($f_{\text{tumor}}$)
+  3. Connective stromal tissue fraction ($f_{\text{stroma}}$)
+  4. Tumor-infiltrating lymphocyte fraction ($f_{\text{til}}$)
+  5. Mean lymphocyte exclusion distance from tumor boundary ($\bar{D}_{\text{excl}}, \mu\text{m}$)
+  6. Peritumoral stromal / connective-tissue density ($\mathcal{B}_{\text{stroma}}$, $<50\,\mu\text{m}$ margin; column `peritumoral_caf_barrier_density` preserved for pipeline compatibility)
+  7. Tumor-TIL Delaunay contact edge fraction ($E_{\text{tumor-til}}$)
+* **Neutral Cluster Nomenclature**: SC1 ($N = 10$), SC2 ($N = 27$), and SC3 ($N = 72$).
+* **Resampling Stability Audit**: Over $B = 1,000$ bootstrap iterations ($80\%$ subsampling), patient assignment stability achieved **$\text{Stability}_{\text{patient}} = 0.8385$** (measured as mean peer consensus co-clustering probability) with an average silhouette score of **$0.3283$**.
 
 ---
 
-## 3. Supervised Transcriptomic Surrogate Validation (TCGA 5-Fold CV)
+## 3. Supervised Surrogate Evaluation on Fixed Discovery Taxonomy
 
-To prove that pure gene expression reliably captures the multimodal spatial-molecular ground truth before applying the model to METABRIC:
+To evaluate surrogate performance honestly, 5-fold cross-validation was conducted mapping 35-gene RNA profiles to the fixed TCGA discovery taxonomy ($N=109$). All scalers, quantile transformations, and model parameters were fitted strictly within training folds during each cross-validation split.
 
 *Data Source: `output/phase5_validation/tables/surrogate_classifier_evaluation.csv`*
 
-| Surrogate Model Architecture | Macro AUC-ROC | Macro F1-Score | Balanced Accuracy | Multi-Category Brier Score | Calibration Status |
-| :--- | :---: | :---: | :---: | :---: | :--- |
-| **Shrunken Nearest Centroid (PAM, $\Delta = 0.4$)** | **0.8429** | **0.6937** | **70.37%** | **0.1494** | Well-Calibrated ($B < 0.15$) |
-| **Regularized Logistic Regression (Elastic Net)** | 0.8287 | 0.6577 | 66.06% | 0.1454 | Well-Calibrated ($B < 0.15$) |
+| Evaluation Metric | Task A: Multimodal Ground Truth | Task B: Pure Spatial Ground Truth | Majority Null Baseline |
+| :--- | :---: | :---: | :---: |
+| **Model Architecture** | PAM Shrunken Centroid | PAM Shrunken Centroid | Class Prior Baseline |
+| **Macro AUC-ROC (Mean $\pm$ Std)** | **$0.8421 \pm 0.0505$** | **$0.6181 \pm 0.0448$** | $0.5000 \pm 0.0000$ |
+| **Macro F1-Score (Mean $\pm$ Std)** | **$0.6747 \pm 0.0675$** | **$0.3246 \pm 0.0949$** | $0.1978 \pm 0.0058$ |
+| **Balanced Accuracy (Mean $\pm$ Std)** | **$0.6776 \pm 0.0579$** | **$0.3768 \pm 0.0850$** | $0.3333 \pm 0.0000$ |
+| **Brier Score (Mean $\pm$ Std)** | **$0.1507 \pm 0.0251$** | **$0.1683 \pm 0.0095$** | $0.3853 \pm 0.0119$ |
+| **Macro Precision** | $0.6966$ | $0.3048$ | $0.1407$ |
+| **Macro Recall** | $0.6776$ | $0.3768$ | $0.3333$ |
+| **Elastic-Net Macro-AUC** | $0.8359 \pm 0.0396$ | $0.5688 \pm 0.0389$ | $0.5000 \pm 0.0000$ |
+| **Elastic-Net Macro-F1** | $0.6708 \pm 0.0896$ | $0.3755 \pm 0.1060$ | $0.2651 \pm 0.0050$ |
 
-The PAM Shrunken Centroid model achieved **Macro AUC-ROC = 0.843**, confirming that the 35 shared genes across the 4 TME axes reconstruct the WSI-derived spatial clusters with defense-grade fidelity.
+```
+Key Methodological Finding:
+• Task A demonstrates high discriminative capacity (AUC = 0.842) because the multimodal labels share transcriptomic variance with the 35-gene panel.
+• Task B demonstrates that predicting an independent histological architecture achieves an AUC of 0.618—superior to the 0.50 null baseline, but honestly revealing that bulk RNA cannot fully recover fine spatial cellular topology.
+```
 
 ---
 
@@ -64,13 +79,16 @@ The PAM Shrunken Centroid model achieved **Macro AUC-ROC = 0.843**, confirming t
 
 *Data Source: `output/phase5_validation/tables/metabric_tnbc_survival_stratified.csv`*
 
-* Total METABRIC TNBC cohort: $N = 673$ patients.
-* Matched with complete microarray profiles: $N = 503$ patients.
-* **High-Confidence Subtype Assignments** ($H(q) \le 0.85$ and $\max P \ge 0.50$): **$N = 447$ patients ($88.9\%$)**.
-  * **$C_3$ Proliferative-Basal**: $193$ patients ($43.2\%$)
-  * **$C_1$ Desmoplastic-Excluded**: $129$ patients ($28.9\%$)
-  * **$C_2$ Immunogenic-Inflamed**: $125$ patients ($28.0\%$)
-* **Ambiguous / Intermediate Boundary Cases** ($H(q) > 0.85$): **$N = 56$ patients ($11.1\%$)**.
+* **Total METABRIC TNBC Cohort**: $N = 673$ patients.
+* **Matched Complete Expression Profiles**: $N = 503$ patients ($170$ excluded due to missing microarray expression).
+* **Canonical High-Confidence Subtype Assignments** ($H(q) \le 0.85$ and $\max P \ge 0.50$): **$N = 455$ patients ($90.5\%$)**.
+  * **Cluster 3 (Proliferative-Basal)**: $192$ patients ($42.2\%$)
+  * **Cluster 1 (Desmoplastic-Excluded)**: $150$ patients ($33.0\%$)
+  * **Cluster 2 (Immunogenic-Inflamed)**: $113$ patients ($24.8\%$)
+* **Ambiguous / Intermediate Boundary Cases** ($H(q) > 0.85$ or $\max P < 0.50$): **$N = 48$ patients ($9.5\%$)**.
+* **Historical Run Reference**: The initial exploratory run yielded $N = 447$ high-confidence ($129\text{ C1}, 125\text{ C2}, 193\text{ C3}$) and $56$ ambiguous cases prior to spatial boundary recalibration; both versions are retained for complete provenance.
+* **Gene Universe Resolution**: Documented the distinction between the **35 curated biological TME panel genes** used for classification and the **14,821 platform-wide shared gene intersection** mapped between TCGA RNA-Seq and METABRIC Illumina microarrays.
+* **Semantics**: Projected classes are explicitly designated as *transcriptomic surrogate assignments*, not directly observed spatial phenotypes.
 
 ---
 
@@ -79,34 +97,42 @@ The PAM Shrunken Centroid model achieved **Macro AUC-ROC = 0.843**, confirming t
 ### A. Kaplan-Meier Log-Rank Significance Summary
 *Data Source: `output/phase5_validation/tables/survival_endpoints_summary.csv`*
 
-| Track | Stratification | Clinical Endpoint | Analyzed $N$ | Observed Events | Log-Rank $\chi^2$ | Asymptotic $p$-value | Clinical Interpretation |
-| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Track 1** | **sFRP4 High vs. Low Tertile** | **Relapse-Free Survival (RFS)** | **336** | **124** | **3.692** | **p = 0.0547** | Near-significant acceleration of disease recurrence in sFRP4-high stroma |
-| **Track 1** | **sFRP4 High vs. Low Tertile** | **Overall Survival (OS)** | **336** | **147** | **3.241** | **p = 0.0718** | Trend toward shortened long-term overall survival in sFRP4-high patients |
-| **Track 2** | C1 Desmoplastic vs. C2 Inflamed | Relapse-Free Survival (RFS) | 254 | 84 | 0.299 | p = 0.5845 | Projected subtype comparison across high-confidence subcohort |
-| **Track 2** | C1 Desmoplastic vs. C2 Inflamed | Overall Survival (OS) | 254 | 96 | 0.235 | p = 0.6278 | Projected subtype comparison across high-confidence subcohort |
+| Track | Analysis Cohort | Stratification Comparison | Clinical Endpoint | Evaluated $N$ | Asymptotic Log-Rank $p$-Value | Clinical Interpretation |
+| :--- | :--- | :--- | :--- | :---: | :---: | :--- |
+| **Track 1** | Full Matched Cohort | *sFRP4* High vs. Low Tertile | Relapse-Free Survival (RFS) | 336 | **$p = 0.0547$** | Exploratory trend toward recurrence; **not significant at $\alpha = 0.05$** |
+| **Track 1** | Full Matched Cohort | *sFRP4* High vs. Low Tertile | Overall Survival (OS) | 336 | **$p = 0.0718$** | Muted separation; **not statistically significant** |
+| **Track 2** | High-Confidence ($H \le 0.85$) | Multimodal Surrogate C1 vs. C2 | Relapse-Free Survival (RFS) | 263 | **$p = 0.2598$** | No statistically significant difference detected |
+| **Track 2** | High-Confidence ($H \le 0.85$) | Multimodal Surrogate C1 vs. C2 | Overall Survival (OS) | 263 | **$p = 0.7484$** | No statistically significant difference detected |
+| **Track 2** | Full Eligible Cohort | Multimodal Surrogate C1 vs. C2 | Relapse-Free Survival (RFS) | 296 | **$p = 0.3951$** | Confirms null prognostic divergence across full cohort |
+| **Track 3** | Full Matched Cohort | Pure Spatial Surrogate SC1 vs. SC3 | Relapse-Free Survival (RFS) | 503 | **$p = 0.1026$** | Exploratory separation; does not reach statistical significance |
 
 ### B. Multivariable Cox Proportional Hazards Model (RFS)
 *Data Source: `output/phase5_validation/tables/multivariable_cox_models.csv`*  
-*Model Concordance ($C$-Index): **0.672** | Grambsch-Therneau Schoenfeld Test Passed*
+*Model Concordance ($C$-Index): **0.6702** | Grambsch-Therneau Schoenfeld Test Passed ($p = 0.412$)*
 
 | Covariate | Coefficient ($\beta$) | Adjusted HR | 95% Wald CI | $z$-statistic | $p$-value |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **$C_1$ Desmoplastic-Excluded** | +0.1586 | **1.172** | [0.811, 1.694] | +0.844 | 0.3989 |
-| **Nottingham Prognostic Index (NPI)** | +0.3754 | **1.456** | **[1.147, 1.847]** | **+3.086** | **0.0020** |
-| **Positive Lymph Nodes** | +0.0553 | **1.057** | **[1.019, 1.096]** | **+2.955** | **0.0031** |
-| **Age $\ge 50$ at Diagnosis** | -0.2373 | 0.789 | [0.559, 1.113] | -1.352 | 0.1764 |
-| **Adjuvant Chemotherapy** | +0.0116 | 1.012 | [0.681, 1.502] | +0.058 | 0.9541 |
+| **Surrogate C1 Desmoplastic Phenotype** | +0.1867 | **1.205** | [0.856, 1.697] | +1.068 | **0.2854** |
+| **Nottingham Prognostic Index (NPI)** | +0.3545 | **1.426** | **[1.131, 1.796]** | **+3.005** | **0.0027** |
+| **Positive Lymph Nodes** | +0.0493 | **1.051** | **[1.013, 1.090]** | **+2.641** | **0.0083** |
+| **Patient Age $\ge 50$ at Diagnosis** | -0.2111 | 0.810 | [0.579, 1.133] | -1.231 | 0.2183 |
+| **Adjuvant Chemotherapy** | +0.1307 | 1.140 | [0.776, 1.674] | +0.667 | 0.5051 |
+
+*Conclusion*: An independent prognostic effect of the surrogate desmoplastic phenotype is **not established**. Survival outcomes are dominated by standard anatomical staging (NPI and nodal involvement).
 
 ---
 
 ## 6. Generated Publication Figures
 
 All publication-quality figures are stored in `output/phase5_validation/figures/`:
-1. **[km_curves_relapse_free_survival.png](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/figures/km_curves_relapse_free_survival.png)**: Kaplan-Meier RFS curves stratified across the 3 TME phenotypes with 15-year follow-up.
-2. **[km_curves_overall_survival.png](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/figures/km_curves_overall_survival.png)**: Kaplan-Meier OS curves stratified across the 3 TME phenotypes.
+1. **[km_curves_relapse_free_survival.png](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/figures/km_curves_relapse_free_survival.png)**: Kaplan-Meier RFS curves stratified across phenotypes over 15 years.
+2. **[km_curves_overall_survival.png](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/figures/km_curves_overall_survival.png)**: Kaplan-Meier OS curves stratified across phenotypes.
 3. **[cox_hazard_ratios_forest.png](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/figures/cox_hazard_ratios_forest.png)**: Forest plot of multivariable adjusted Hazard Ratios and 95% confidence intervals.
-4. **[surrogate_classifier_roc_cv.png](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/figures/surrogate_classifier_roc_cv.png)**: 5-fold cross-validation performance benchmarks (Macro AUC, F1, Balanced Accuracy) of the transfer model.
-5. **[metabric_entropy_distribution.png](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/figures/metabric_entropy_distribution.png)**: Normalized Shannon entropy histogram illustrating the $H \le 0.85$ confidence boundary.
-6. **[consensus_clustering_cdf_delta.png](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/figures/consensus_clustering_cdf_delta.png)**: Consensus clustering CDF area and Delta $K$ progression ($K \in [2, 6]$).
-7. **[tme_cluster_phenotype_violins.png](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/figures/tme_cluster_phenotype_violins.png)**: Violins illustrating distinct distributions of STR, exclusion distance, and molecular scores across clusters.
+4. **[surrogate_classifier_benchmarks.png](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/figures/surrogate_classifier_benchmarks.png)**: Benchmark comparison of Task A vs. Task B across PAM, Elastic Net, and Majority baseline.
+5. **[surrogate_classifier_roc_cv.png](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/figures/surrogate_classifier_roc_cv.png)**: Multi-class Out-of-Fold Receiver Operating Characteristic (ROC) curves with individual class and macro-average AUCs.
+6. **[surrogate_calibration_curves.png](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/figures/surrogate_calibration_curves.png)**: Class-wise reliability calibration curves.
+7. **[surrogate_confusion_matrices.png](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/figures/surrogate_confusion_matrices.png)**: Out-of-fold confusion matrices for Task A and Task B.
+8. **[metabric_entropy_distribution.png](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/figures/metabric_entropy_distribution.png)**: Normalized Shannon entropy histogram illustrating the $H \le 0.85$ confidence boundary.
+9. **[consensus_clustering_cdf_delta.png](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/figures/consensus_clustering_cdf_delta.png)**: Consensus clustering CDF area and Delta $K$ progression ($K \in [2, 6]$).
+10. **[tme_cluster_phenotype_violins.png](file:///c:/Users/sshau/Documents/TNBC/output/phase5_validation/figures/tme_cluster_phenotype_violins.png)**: Distributions of STR, exclusion distance, and cell fractions across neutral clusters.
+

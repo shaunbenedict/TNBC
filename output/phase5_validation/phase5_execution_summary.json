@@ -1,51 +1,92 @@
 {
-  "phase": "Phase 5: TNBC Heterogeneity Deconvolution & External Clinical Survival Validation",
-  "tcga_discovery_cohort": {
-    "n_patients": 109,
-    "clusters": {
-      "Cluster 3: Proliferative-Basal": 46,
-      "Cluster 2: Immunogenic-Inflamed": 40,
-      "Cluster 1: Desmoplastic-Excluded": 23
+  "phase": "Phase 5: Heterogeneity Deconvolution & External Clinical Survival Validation (Revised Design)",
+  "status": "COMPLETED_AUDITED",
+  "circularity_audit": {
+    "multimodal_clustering_exploratory": true,
+    "independent_spatial_phenotyping": true,
+    "spatial_clustering_features": [
+      "STR",
+      "tumor_fraction",
+      "stroma_fraction",
+      "til_fraction",
+      "mean_exclusion_distance_um",
+      "peritumoral_caf_barrier_density",
+      "edge_frac_tumor_til"
+    ],
+    "spatial_patient_assignment_stability": 0.8384884944364838,
+    "spatial_silhouette_score": 0.328313043477725
+  },
+  "surrogate_evaluation_audit": {
+    "evaluation_framework": "Surrogate mapping to fixed TCGA-TNBC discovery taxonomy (N=109)",
+    "inner_fold_preprocessing": "Percentile ranking and classifier fitting fit strictly within each training fold",
+    "task_a_multimodal_pam": {
+      "Macro_AUC_Mean": 0.842052040189295,
+      "Macro_AUC_Std": 0.050502201969941506,
+      "Macro_F1_Mean": 0.6747341455700588,
+      "Macro_F1_Std": 0.06750973208650474,
+      "Balanced_Accuracy_Mean": 0.6775661375661376,
+      "Balanced_Accuracy_Std": 0.057939382886316795,
+      "Brier_Score_Mean": 0.15069743700734886,
+      "Brier_Score_Std": 0.025137280842880864,
+      "Precision_Macro": 0.6966041366041366,
+      "Recall_Macro": 0.6775661375661376
     },
-    "optimal_k": 3,
-    "silhouette_score_k3": 0.31659173970549265
-  },
-  "surrogate_classifier_cross_validation": {
-    "PAM_Shrunken_Centroid": {
-      "Macro_AUC_ROC": 0.8428658614442928,
-      "Macro_F1": 0.6936782389723566,
-      "Balanced_Accuracy": 0.7037037037037036,
-      "Brier_Score": 0.14935714820855622
+    "task_b_spatial_pam": {
+      "Macro_AUC_Mean": 0.6181223717557198,
+      "Macro_AUC_Std": 0.044809085836981837,
+      "Macro_F1_Mean": 0.3245879645879646,
+      "Macro_F1_Std": 0.09490622896420438,
+      "Balanced_Accuracy_Mean": 0.37682539682539684,
+      "Balanced_Accuracy_Std": 0.0849620133576283,
+      "Brier_Score_Mean": 0.16832636364057735,
+      "Brier_Score_Std": 0.009534575464770219,
+      "Precision_Macro": 0.3047555758082074,
+      "Recall_Macro": 0.37682539682539684
     },
-    "Regularized_Logistic_Regression": {
-      "Macro_AUC_ROC": 0.8287459200204298,
-      "Macro_F1": 0.657697280932575,
-      "Balanced_Accuracy": 0.6605555555555556,
-      "Brier_Score": 0.14542128085255052
+    "majority_baseline_task_a": {
+      "Macro_AUC_Mean": 0.5,
+      "Macro_AUC_Std": 0.0,
+      "Macro_F1_Mean": 0.1977956989247312,
+      "Macro_F1_Std": 0.0058312889733145076,
+      "Balanced_Accuracy_Mean": 0.3333333333333333,
+      "Balanced_Accuracy_Std": 0.0,
+      "Brier_Score_Mean": 0.3852813852813852,
+      "Brier_Score_Std": 0.011934241343801045,
+      "Precision_Macro": 0.1406926406926407,
+      "Recall_Macro": 0.3333333333333333
+    },
+    "majority_baseline_task_b": {
+      "Macro_AUC_Mean": 0.5,
+      "Macro_AUC_Std": 0.0,
+      "Macro_F1_Mean": 0.2651451451451451,
+      "Macro_F1_Std": 0.004982693010013217,
+      "Balanced_Accuracy_Mean": 0.3333333333333333,
+      "Balanced_Accuracy_Std": 0.0,
+      "Brier_Score_Mean": 0.2262626262626263,
+      "Brier_Score_Std": 0.013701676733586401,
+      "Precision_Macro": 0.2202020202020202,
+      "Recall_Macro": 0.3333333333333333
     }
   },
-  "metabric_validation_cohort": {
-    "total_patients": 673,
-    "matched_microarray_patients": 503,
-    "high_confidence_patients": 447,
-    "high_confidence_subtypes": {
-      "C3_Proliferative": 193,
-      "C1_Desmoplastic": 129,
-      "C2_Inflamed": 125
-    }
+  "metabric_transfer_audit": {
+    "metabric_available_tnbc": 673,
+    "missing_expression_excluded": 170,
+    "complete_matched_expression": 503,
+    "high_confidence_calls": 455,
+    "ambiguous_profiles_excluded": 48,
+    "c1_c2_high_confidence_n": 263,
+    "c1_c2_full_cohort_n": 296,
+    "sfrp4_tertile_survival_n": 336,
+    "curated_tme_genes_count": 35,
+    "platform_wide_shared_genes": 14821
   },
-  "survival_validation_results": {
-    "rfs_c1_desmoplastic_vs_c2_inflamed_p_value": 0.5845257089190345,
-    "os_c1_desmoplastic_vs_c2_inflamed_p_value": 0.6277873659431822,
-    "cox_multivariable_rfs": {
-      "c1_desmoplastic_aHR": 1.1718182682328644,
-      "c1_desmoplastic_95_ci": [
-        0.8107297031095424,
-        1.6937310283532734
-      ],
-      "c1_desmoplastic_p_value": 0.3988895259666626,
-      "c_index": 0.672239548379456
-    }
-  },
-  "output_directory": "C:\\Users\\sshau\\Documents\\TNBC\\output\\phase5_validation"
+  "survival_audit": {
+    "track1_sfrp4_tertile_rfs_logrank_p": 0.05467257407161587,
+    "track2_c1_c2_rfs_logrank_p": 0.25979948751123383,
+    "cox_c1_adjusted_hr": 1.2052333652979323,
+    "cox_c1_p_value": 0.2853612050568656,
+    "cox_npi_p_value": 0.0026589908448966344,
+    "cox_nodes_p_value": 0.008277653394801554,
+    "model_concordance_c_index": 0.6702479653152811
+  }
 }
