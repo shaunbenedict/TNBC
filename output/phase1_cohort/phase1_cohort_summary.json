@@ -1,0 +1,37 @@
+{
+    "Phase": "Phase 1: Cohort Selection, Harmonization & Slide QC",
+    "TCGA_Cohort": {
+        "Total_TNBC_Basal_Patients": 171,
+        "Patients_With_Valid_WSI": 109,
+        "Patients_With_Diagnostic_FFPE": 59,
+        "sFRP4_Expression": {
+            "Mean_log2_RSEM": 9.120434552595109,
+            "Std_log2_RSEM": 2.1574289084665157,
+            "Tertile_Low_Threshold": 8.466924796073792,
+            "Tertile_High_Threshold": 10.094645148499968,
+            "Counts": {
+                "Low": 57,
+                "Mid": 57,
+                "High": 57
+            }
+        }
+    },
+    "METABRIC_Cohort": {
+        "Total_TNBC_Validation_Patients": 673,
+        "Median_OS_Months": 108.466666666667,
+        "Total_OS_Events": 263,
+        "Total_RFS_Events": 275,
+        "Counts": {
+            "Low": 168,
+            "Mid": 167,
+            "High": 168
+        }
+    },
+    "WSI_Quality_Control": {
+        "Total_SVS_Slides": 168,
+        "Passed_QC": 165,
+        "Failed_QC": 3,
+        "Diagnostic_FFPE_Slides": 70,
+        "Frozen_Section_Slides": 98
+    }
+}

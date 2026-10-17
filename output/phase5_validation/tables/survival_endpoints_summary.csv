@@ -1,0 +1,5 @@
+Track,Stratification,Endpoint,N_Patients,Events,LogRank_Test_Statistic,LogRank_p_value
+Track 1: Direct Biomarker,sFRP4 High vs. Low Tertile,Relapse-Free Survival (RFS),336,124,3.6920441203615533,0.05467257407161587
+Track 1: Direct Biomarker,sFRP4 High vs. Low Tertile,Overall Survival (OS),336,147,3.2406269003850707,0.07183314726188875
+Track 2: Projected Subtype,C1 Desmoplastic vs. C2 Inflamed (High-Conf),Relapse-Free Survival (RFS),254,84,0.29897501495048295,0.5845257089190345
+Track 2: Projected Subtype,C1 Desmoplastic vs. C2 Inflamed (High-Conf),Overall Survival (OS),254,96,0.23507321583078775,0.6277873659431822

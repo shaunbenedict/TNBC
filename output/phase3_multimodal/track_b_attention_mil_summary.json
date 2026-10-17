@@ -1,0 +1,134 @@
+{
+  "architecture": "Gated Attention Multiple Instance Learning (Ilse et al., 2018)",
+  "input_feature_dim": 1024,
+  "attention_latent_dim": 256,
+  "cross_validation": "5-Fold Patient Stratified Split",
+  "training_epochs": 30,
+  "learning_rate": 0.001,
+  "regression_results": {
+    "task": "Continuous sFRP4 mRNA Huber Regression",
+    "overall_oof_r2": 0.13932898106524405,
+    "overall_oof_mse": 3.664077945091541,
+    "overall_oof_mae": 1.4441229307744514,
+    "overall_oof_spearman_rho": 0.36814011676397,
+    "overall_oof_pearson_r": 0.3948276535703615,
+    "folds": [
+      {
+        "fold": 1,
+        "n_train": 87,
+        "n_val": 22,
+        "best_val_loss": 0.8349414979933169,
+        "val_r2": 0.2811690295293945,
+        "val_mse": 2.6273693701521306,
+        "val_mae": 1.2265260436318137,
+        "checkpoint": "output\\phase3_multimodal\\track_b_model_checkpoints\\mil_reg_fold_1.pt"
+      },
+      {
+        "fold": 2,
+        "n_train": 87,
+        "n_val": 22,
+        "best_val_loss": 1.134215295806908,
+        "val_r2": 0.163867396293222,
+        "val_mse": 4.197319844045782,
+        "val_mae": 1.537395412271673,
+        "checkpoint": "output\\phase3_multimodal\\track_b_model_checkpoints\\mil_reg_fold_2.pt"
+      },
+      {
+        "fold": 3,
+        "n_train": 87,
+        "n_val": 22,
+        "best_val_loss": 1.1825440711426465,
+        "val_r2": 0.0348167965165328,
+        "val_mse": 4.0886568132012515,
+        "val_mae": 1.6099787625399502,
+        "checkpoint": "output\\phase3_multimodal\\track_b_model_checkpoints\\mil_reg_fold_3.pt"
+      },
+      {
+        "fold": 4,
+        "n_train": 87,
+        "n_val": 22,
+        "best_val_loss": 1.1064520293677396,
+        "val_r2": -0.08557822781755342,
+        "val_mse": 4.7048647416485005,
+        "val_mae": 1.5111636898734353,
+        "checkpoint": "output\\phase3_multimodal\\track_b_model_checkpoints\\mil_reg_fold_4.pt"
+      },
+      {
+        "fold": 5,
+        "n_train": 88,
+        "n_val": 21,
+        "best_val_loss": 0.921113467523052,
+        "val_r2": 0.1388861824556601,
+        "val_mse": 2.6563741060577697,
+        "val_mae": 1.3303806668236142,
+        "checkpoint": "output\\phase3_multimodal\\track_b_model_checkpoints\\mil_reg_fold_5.pt"
+      }
+    ]
+  },
+  "classification_results": {
+    "task": "High vs Low sFRP4 Tertile Classification",
+    "n_evaluated": 74,
+    "overall_oof_auc_roc": 0.735933983495874,
+    "overall_oof_pr_auc": 0.802938441896472,
+    "overall_oof_accuracy": 0.6621621621621622,
+    "overall_oof_balanced_accuracy": 0.6552888222055514,
+    "overall_oof_f1": 0.7058823529411765,
+    "confusion_matrix": [
+      [
+        19,
+        12
+      ],
+      [
+        13,
+        30
+      ]
+    ],
+    "folds": [
+      {
+        "fold": 1,
+        "n_train": 59,
+        "n_val": 15,
+        "best_val_loss": 0.792051046465834,
+        "val_auc_roc": 0.6428571428571428,
+        "val_accuracy": 0.6666666666666666,
+        "checkpoint": "output\\phase3_multimodal\\track_b_model_checkpoints\\mil_cls_fold_1.pt"
+      },
+      {
+        "fold": 2,
+        "n_train": 59,
+        "n_val": 15,
+        "best_val_loss": 0.6765971511602402,
+        "val_auc_roc": 0.6851851851851852,
+        "val_accuracy": 0.5333333333333333,
+        "checkpoint": "output\\phase3_multimodal\\track_b_model_checkpoints\\mil_cls_fold_2.pt"
+      },
+      {
+        "fold": 3,
+        "n_train": 59,
+        "n_val": 15,
+        "best_val_loss": 0.522079452375571,
+        "val_auc_roc": 0.8333333333333333,
+        "val_accuracy": 0.7333333333333333,
+        "checkpoint": "output\\phase3_multimodal\\track_b_model_checkpoints\\mil_cls_fold_3.pt"
+      },
+      {
+        "fold": 4,
+        "n_train": 59,
+        "n_val": 15,
+        "best_val_loss": 0.7566696908324957,
+        "val_auc_roc": 0.6666666666666667,
+        "val_accuracy": 0.6,
+        "checkpoint": "output\\phase3_multimodal\\track_b_model_checkpoints\\mil_cls_fold_4.pt"
+      },
+      {
+        "fold": 5,
+        "n_train": 60,
+        "n_val": 14,
+        "best_val_loss": 0.4603358048147389,
+        "val_auc_roc": 0.8958333333333334,
+        "val_accuracy": 0.7857142857142857,
+        "checkpoint": "output\\phase3_multimodal\\track_b_model_checkpoints\\mil_cls_fold_5.pt"
+      }
+    ]
+  }
+}

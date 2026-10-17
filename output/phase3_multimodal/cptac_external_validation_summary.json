@@ -1,0 +1,27 @@
+{
+  "validation_cohort": "CPTAC-Breast (Clinical Proteomic Tumor Analysis Consortium)",
+  "n_matched_tnbc_cases": 25,
+  "locked_discovery_thresholds": {
+    "tcga_discovery_tertile_low": 8.469438579713852,
+    "tcga_discovery_tertile_high": 10.075213011318239,
+    "tcga_discovery_median": 9.308775868488754
+  },
+  "cptac_sfrp4_mRNA_log2_summary": {
+    "min": 0.4622965268381026,
+    "median": 3.591410163813693,
+    "max": 6.400193470602244
+  },
+  "proteogenomic_concordance": {
+    "spearman_rho": 0.4968213128897532,
+    "spearman_pvalue": 0.011522481779881714,
+    "pearson_r": 0.6132424632320078,
+    "pearson_pvalue": 0.0011154757043255388,
+    "high_vs_low_protein_difference": 0.7035861059304089,
+    "mann_whitney_pvalue": 0.029617441382147263
+  },
+  "predicted_tertile_distribution": {
+    "High": 9,
+    "Mid": 8,
+    "Low": 8
+  }
+}

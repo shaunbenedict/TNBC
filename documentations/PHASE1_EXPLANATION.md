@@ -10,7 +10,7 @@ Phase 1 establishes the **reproducible, clinical-grade data foundation** for the
 1. **Curate Discovery Cohort (TCGA-BRCA)**: Isolate strictly-defined Triple-Negative Breast Cancer (TNBC) patients with matched whole slide images (WSIs), RNA-Seq expression, and clinical survival records.
 2. **Quantify *sFRP4* Molecular Target**: Extract continuous *sFRP4* mRNA expression ($\log_2(\text{RSEM} + 1)$) and construct statistically grounded tertile splits (`High`, `Mid`, `Low`).
 3. **Curate Independent External Validation Cohort (METABRIC)**: Extract 673 TNBC patients with microarray *sFRP4* expression and mature long-term clinical survival outcomes (median follow-up >9 years / 108 months).
-4. **Whole Slide Image (WSI) Quality Control**: Validate all 148 gigapixel `.svs` slides for file integrity, pixel dimensions, microns-per-pixel (MPP) resolution, and categorize slides into **Diagnostic FFPE** versus **Frozen Sections**.
+4. **Whole Slide Image (WSI) Quality Control**: Validate all gigapixel `.svs` slides (168 scanned, 165 passed QC) for file integrity, pixel dimensions, microns-per-pixel (MPP) resolution, and categorize slides into **Diagnostic FFPE** versus **Frozen Sections**.
 5. **Harmonize Master Analytical Tables**: Link patient clinical trajectories, slide filepaths, and *sFRP4* expression into standardized tables ready for Phase 2 feature extraction.
 
 ---
@@ -33,6 +33,9 @@ Phase 1 establishes the **reproducible, clinical-grade data foundation** for the
 TCGA slide barcodes encode sample preparation:
 * **`DX1` / `DX2` (Diagnostic Slides)**: Formalin-Fixed Paraffin-Embedded (FFPE) primary diagnostic resections. These have pristine cellular preservation, intact nuclear chromatin, and no thermal artifacts.
 * **`TS*` / `BS*` / `MS*` (Tissue / Biospecimen / Middle Sections)**: Fresh-frozen frozen-section slides. Rapid freezing induces ice-crystal clefts, nuclear bubbling, and tissue retraction.
+* **Cohort Breakdown & Preparation Audit**:
+  While diagnostic FFPE slides are the preferred standard in digital pathology, the complete set of WSIs available for the 109 TCGA TNBC patients consists of **59 primary diagnostic FFPE slides** (`-DX*`) and **50 frozen-section slides** (`-TS*`/`-BS*`). Documenting this composition is essential: frozen sections require rigorous tile-level quality control, automated Otsu tissue masking, and edge-artifact filtering to exclude ice-crystal clefts, ensuring fair and robust downstream feature extraction across the entire 109-patient cohort.
+
 ### D. Automated Missing WSI Acquisition via GDC Client
 * **Patient-Driven Audit**: Rather than accepting whatever arbitrary slides happen to be stored locally, Phase 1 audits the curated TNBC cohort against existing local WSIs.
 * **GDC API Query**: For all patients missing a Whole Slide Image, Phase 1 queries the NCI Genomic Data Commons (GDC) API for all available `Slide Image` files.
@@ -126,15 +129,15 @@ All Phase 1 outputs are saved in `c:\Users\sshau\Documents\TNBC\output\phase1_co
 | :--- | :--- | :--- |
 | `tcga_tnbc_cohort_master.csv` | Master table of 171 TCGA TNBC patients with clinical endpoints, *sFRP4* expression, and primary WSI path | Primary inputs for Phase 2 tiling and Phase 3 MIL modeling |
 | `metabric_tnbc_cohort_master.csv` | Master table of 673 METABRIC TNBC patients with long-term OS/RFS and *sFRP4* expression | Primary input for Phase 5 external clinical survival validation |
-| `wsi_quality_control_report.csv` | Complete ledger of all 148 `.svs` slides with width, height, MPP, slide type, and QC status | Ensures no corrupted slides enter the patch extraction pipeline |
+| `wsi_quality_control_report.csv` | Complete ledger of all 168 `.svs` slides with width, height, MPP, slide type, and QC status | Ensures no corrupted slides enter the patch extraction pipeline |
 | `phase1_cohort_summary.json` | Machine-readable JSON summary of sample sizes, thresholds, and event rates | Automated audit trail and reporting |
 
 ---
 
 ## 6. Phase 1 Defense Q&A: What Your Committee Will Ask
 
-### Q1: "How did you ensure that the image patches used in your downstream analysis come from true tumor regions rather than normal background or artifacts?"
-> **Your Answer**: *"In Phase 1, we implemented automated Whole Slide Image Quality Control using OpenSlide to inspect image dimensions, levels, and resolutions. Corrupt or truncated files were quarantined. Furthermore, in Phase 1 we cataloged slide preparation, prioritizing diagnostic FFPE resection slides over frozen sections to avoid freezing artifacts. In Phase 2, this feeds into TIAToolbox's tissue masking to filter out glass background, coverslip bubbles, and pen markings before any cellular segmentation begins."*
+### Q1: "How did you ensure that the image patches used in your downstream analysis come from true tumor regions rather than normal background or artifacts, given that your cohort includes frozen sections?"
+> **Your Answer**: *"In Phase 1, we implemented automated Whole Slide Image Quality Control using OpenSlide to inspect image dimensions, levels, and resolutions across 168 scanned slides, quarantining 3 corrupted files. Crucially, we audited slide preparation across the 109 TNBC patients with available WSIs, identifying 59 diagnostic FFPE slides and 50 frozen sections. While diagnostic FFPE slides preserve intact chromatin detail, frozen sections require careful handling. In Phase 2, automated Otsu tissue masking, edge-filtering, and tile-level QC are applied to exclude ice-crystal clefts, coverslip bubbles, and pen markings, ensuring robust cellular segmentation across both preparations without discarding half the cohort."*
 
 ### Q2: "Why did you separate sFRP4 into tertiles instead of using a standard median split?"
 > **Your Answer**: *"A median split forces a binary cutoff right through the center of the continuous distribution, artificially categorizing patients with nearly identical expression into opposing groups. In Phase 1, we retained sFRP4 as a continuous variable ($\log_2(\text{RSEM} + 1)$) for all regression analyses, and used tertiles (top 33% vs. bottom 33%) to cleanly isolate patients with definitive high versus low expression while excluding ambiguous intermediate cases."*

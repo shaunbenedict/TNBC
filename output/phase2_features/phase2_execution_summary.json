@@ -1,0 +1,31 @@
+{
+    "execution_date": "2026-10-17 10:32:48",
+    "total_runtime_seconds": 28.25,
+    "total_runtime_minutes": 0.47,
+    "total_slides_targeted": 109,
+    "total_slides_processed": 109,
+    "total_patches_extracted": 436,
+    "total_nuclei_segmented": 94460,
+    "mean_nuclei_per_slide": 866.6,
+    "hardware": {
+        "device": "CPU",
+        "threads": "8",
+        "torch_version": "2.12.1+cpu"
+    },
+    "models": {
+        "nuclear_segmentation": "HoVer-Net (fast-pannuke, 5-class)",
+        "foundation_embeddings": "ViT-Large (vit_large_patch16_224, 1024-D)"
+    },
+    "spatial_biomarkers_summary": {
+        "mean_STR": 0.2599,
+        "mean_immune_exclusion_index": 0.075,
+        "mean_exclusion_distance_um": 9.22,
+        "mean_caf_barrier_density": 0.9789,
+        "mean_graph_barrier_index": 2753.7668
+    },
+    "artifacts_generated": {
+        "slide_spatial_metrics_csv": "c:\\Users\\sshau\\Documents\\TNBC\\output\\phase2_features\\slide_spatial_metrics.csv",
+        "cell_detections_dir": "c:\\Users\\sshau\\Documents\\TNBC\\output\\phase2_features\\cell_detections",
+        "patch_embeddings_dir": "c:\\Users\\sshau\\Documents\\TNBC\\output\\phase2_features\\patch_embeddings"
+    }
+}

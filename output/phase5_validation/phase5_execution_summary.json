@@ -1,0 +1,51 @@
+{
+  "phase": "Phase 5: TNBC Heterogeneity Deconvolution & External Clinical Survival Validation",
+  "tcga_discovery_cohort": {
+    "n_patients": 109,
+    "clusters": {
+      "Cluster 3: Proliferative-Basal": 46,
+      "Cluster 2: Immunogenic-Inflamed": 40,
+      "Cluster 1: Desmoplastic-Excluded": 23
+    },
+    "optimal_k": 3,
+    "silhouette_score_k3": 0.31659173970549265
+  },
+  "surrogate_classifier_cross_validation": {
+    "PAM_Shrunken_Centroid": {
+      "Macro_AUC_ROC": 0.8428658614442928,
+      "Macro_F1": 0.6936782389723566,
+      "Balanced_Accuracy": 0.7037037037037036,
+      "Brier_Score": 0.14935714820855622
+    },
+    "Regularized_Logistic_Regression": {
+      "Macro_AUC_ROC": 0.8287459200204298,
+      "Macro_F1": 0.657697280932575,
+      "Balanced_Accuracy": 0.6605555555555556,
+      "Brier_Score": 0.14542128085255052
+    }
+  },
+  "metabric_validation_cohort": {
+    "total_patients": 673,
+    "matched_microarray_patients": 503,
+    "high_confidence_patients": 447,
+    "high_confidence_subtypes": {
+      "C3_Proliferative": 193,
+      "C1_Desmoplastic": 129,
+      "C2_Inflamed": 125
+    }
+  },
+  "survival_validation_results": {
+    "rfs_c1_desmoplastic_vs_c2_inflamed_p_value": 0.5845257089190345,
+    "os_c1_desmoplastic_vs_c2_inflamed_p_value": 0.6277873659431822,
+    "cox_multivariable_rfs": {
+      "c1_desmoplastic_aHR": 1.1718182682328644,
+      "c1_desmoplastic_95_ci": [
+        0.8107297031095424,
+        1.6937310283532734
+      ],
+      "c1_desmoplastic_p_value": 0.3988895259666626,
+      "c_index": 0.672239548379456
+    }
+  },
+  "output_directory": "C:\\Users\\sshau\\Documents\\TNBC\\output\\phase5_validation"
+}

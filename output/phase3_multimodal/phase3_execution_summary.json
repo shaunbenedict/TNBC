@@ -1,0 +1,99 @@
+{
+  "phase": "Phase 3: Audited Multimodal Integration & Controlled Baselines",
+  "status": "COMPLETED_SUCCESSFULLY",
+  "timestamp": "2026-10-17T05:14:40Z",
+  "elapsed_seconds": 697.75,
+  "evaluation_audit": {
+    "cross_validation": "5-Fold Patient-Level Stratified Partitioning",
+    "zero_patient_leakage_guarantee": true,
+    "preprocessing_leakage_audit": "Strict inner-fold imputation, winsorization, and standardization",
+    "locked_discovery_tertile_thresholds": {
+      "tertile_low": 8.469438579713852,
+      "tertile_high": 10.075213011318239,
+      "median": 9.308775868488754
+    },
+    "pr_auc_reproducibility": {
+      "random_seed": 42,
+      "baseline_pr_auc_prevalence": 0.581081081081081,
+      "deterministic_algorithms": true
+    }
+  },
+  "controlled_baselines_comparison": [
+    {
+      "Architecture": "1. Hand-Crafted Spatial TME Features",
+      "Pooling_Mechanism": "Cellular Topology Graphs (HoVer-Net)",
+      "Regression_R2": -0.06328347216783947,
+      "Regression_MSE": 4.526646574637216,
+      "Regression_Spearman_rho": 0.311092577147623,
+      "Classification_AUC_ROC": 0.7381845461365341,
+      "Classification_PR_AUC": 0.8008583744875106,
+      "Classification_Accuracy": 0.6621621621621622
+    },
+    {
+      "Architecture": "2. Frozen ViT-Large + Mean Pooling",
+      "Pooling_Mechanism": "Uniform Instance Averaging (1/N sum)",
+      "Regression_R2": 0.14478340863365258,
+      "Regression_MSE": 3.640857170467062,
+      "Regression_Spearman_rho": 0.4052543786488741,
+      "Classification_AUC_ROC": 0.6339084771192798,
+      "Classification_PR_AUC": 0.7187838520638243,
+      "Classification_Accuracy": 0.6081081081081081
+    },
+    {
+      "Architecture": "3. Frozen ViT-Large + Max Pooling",
+      "Pooling_Mechanism": "Element-Wise Instance Maximum (amax)",
+      "Regression_R2": 0.1747389387875431,
+      "Regression_MSE": 3.5133294682955127,
+      "Regression_Spearman_rho": 0.372180520804374,
+      "Classification_AUC_ROC": 0.6076519129782446,
+      "Classification_PR_AUC": 0.6523636742322032,
+      "Classification_Accuracy": 0.6351351351351351
+    },
+    {
+      "Architecture": "4. Frozen ViT-Large + Gated Attention Pooling (Attention-MIL)",
+      "Pooling_Mechanism": "Gated Attention Mechanism (Ilse et al., 2018)",
+      "Regression_R2": 0.18066530797865543,
+      "Regression_MSE": 3.4880995277376203,
+      "Regression_Spearman_rho": 0.42014641831155597,
+      "Classification_AUC_ROC": 0.6489122280570142,
+      "Classification_PR_AUC": 0.6954332400511052,
+      "Classification_Accuracy": 0.6486486486486487
+    }
+  ],
+  "external_validation_cptac": {
+    "validation_cohort": "CPTAC-Breast (Clinical Proteomic Tumor Analysis Consortium)",
+    "n_matched_tnbc_cases": 25,
+    "locked_discovery_thresholds": {
+      "tcga_discovery_tertile_low": 8.469438579713852,
+      "tcga_discovery_tertile_high": 10.075213011318239,
+      "tcga_discovery_median": 9.308775868488754
+    },
+    "cptac_sfrp4_mRNA_log2_summary": {
+      "min": 0.4622965268381026,
+      "median": 3.591410163813693,
+      "max": 6.400193470602244
+    },
+    "proteogenomic_concordance": {
+      "spearman_rho": 0.4968213128897532,
+      "spearman_pvalue": 0.011522481779881714,
+      "pearson_r": 0.6132424632320078,
+      "pearson_pvalue": 0.0011154757043255388,
+      "high_vs_low_protein_difference": 0.7035861059304089,
+      "mann_whitney_pvalue": 0.029617441382147263
+    },
+    "predicted_tertile_distribution": {
+      "High": 9,
+      "Mid": 8,
+      "Low": 8
+    }
+  },
+  "artifacts_generated": {
+    "multimodal_cohort_integrated": "output\\phase3_multimodal\\multimodal_cohort_integrated.csv",
+    "track_a_spatial_regression": "output\\phase3_multimodal\\track_a_spatial_regression.csv",
+    "controlled_baselines_benchmark_csv": "output\\phase3_multimodal\\controlled_baselines_benchmark.csv",
+    "cptac_external_validation_csv": "output\\phase3_multimodal\\cptac_external_validation.csv",
+    "cptac_external_validation_json": "output\\phase3_multimodal\\cptac_external_validation_summary.json",
+    "attention_weights_dir": "output\\phase3_multimodal\\attention_weights",
+    "execution_summary_json": "output\\phase3_multimodal\\phase3_execution_summary.json"
+  }
+}

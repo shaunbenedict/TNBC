@@ -1,0 +1,59 @@
+{
+  "phase": "Phase 4: Spatial Biomarker Evaluation, Niche Mapping & Mechanistic Validation",
+  "status": "COMPLETED_AUDITED",
+  "methodological_corrections_enforced": {
+    "attention_weight_comparability": "Within-slide percentile ranking applied prior to hotspot definition",
+    "caf_identification": "HoVer-Net generic connective cells reported strictly as stromal cells",
+    "statistical_independence": "Patient-level paired Wilcoxon signed-rank tests and Hierarchical MixedLM nested by patient ID",
+    "niche_definitions": "Standardized k-NN compositions clustered empirically via unsupervised k-Means without preset thresholds",
+    "spatial_distances": "Coordinates transformed to physical micrometres using validated slide resolution (MPP_X)",
+    "molecular_validation": "Patient ID verified, log2(RSEM+1) normalized, Benjamini-Hochberg FDR adjusted"
+  },
+  "sample_counts": {
+    "total_wsi_cohort": 109,
+    "heatmaps_rendered": 109,
+    "independent_patients_evaluated": 107,
+    "molecular_patients_matched": 109
+  },
+  "key_biological_findings": {
+    "stromal_cell_enrichment": {
+      "high_attention_mean_fraction": 0.22995517627983647,
+      "low_attention_mean_fraction": 0.14102978426782897,
+      "fold_enrichment_ratio": 1.6305433456746252,
+      "paired_wilcoxon_p_value": 0.004864709268380737,
+      "paired_wilcoxon_fdr_bh": 0.008107848780634561,
+      "hierarchical_mixedlm_fixed_beta": 0.09225736274016806,
+      "hierarchical_mixedlm_p_value": 0.0009082660830587104,
+      "hierarchical_mixedlm_fdr_bh": 0.002270665207646776
+    },
+    "molecular_pathway_correlations_with_sFRP4": {
+      "estimate_stromal_score": {
+        "spearman_rho": 0.743749420813641,
+        "fdr_bh": 1.1823984243917457e-19
+      },
+      "canonical_caf_activation": {
+        "spearman_rho": 0.722954313780002,
+        "fdr_bh": 3.1182707830094757e-18
+      },
+      "hallmark_emt": {
+        "spearman_rho": 0.7014178482068391,
+        "fdr_bh": 5.993194537900242e-17
+      },
+      "tgfb_signaling_pathway": {
+        "spearman_rho": 0.5970994347141136,
+        "fdr_bh": 1.861173571322452e-11
+      },
+      "cytotoxic_t_lymphocyte_ctl": {
+        "spearman_rho": -0.0862292651283477,
+        "fdr_bh": 0.4478465078570508
+      }
+    }
+  },
+  "output_manifest": {
+    "heatmaps_directory": "output/phase4_niche_evaluation/heatmaps/",
+    "niche_enrichment_analysis": "output/phase4_niche_evaluation/niche_enrichment_analysis.csv",
+    "spatial_niche_profiles": "output/phase4_niche_evaluation/spatial_niche_profiles.csv",
+    "gene_signature_correlations": "output/phase4_niche_evaluation/gene_signature_correlations.csv",
+    "execution_summary_json": "output/phase4_niche_evaluation/phase4_execution_summary.json"
+  }
+}

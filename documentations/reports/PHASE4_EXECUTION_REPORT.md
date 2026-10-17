@@ -1,6 +1,6 @@
 # Phase 4 Audited Execution Report: Spatial Biomarker Evaluation, Niche Mapping & Mechanistic Validation
 
-**Cohort**: TCGA-BRCA Triple-Negative Breast Cancer (TNBC) Discovery Cohort ($N = 109$ Diagnostic Whole Slide Images)  
+**Cohort**: TCGA-BRCA Triple-Negative Breast Cancer (TNBC) Discovery Cohort ($N = 109$ Whole Slide Images: 59 Diagnostic FFPE, 50 Frozen Section)  
 **Execution Timestamp**: October 2026  
 **Status**: Completed & Audited with Strict Methodological Corrections  
 

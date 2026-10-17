@@ -1,0 +1,44 @@
+{
+    "Slide": "TCGA-A1-A0SP-01Z-00-DX1.20D689C6-EFA5-4694-BE76-24475A89ACC0.svs",
+    "Tile_Size": "512x512",
+    "Total_Nuclei_Segmented": 82,
+    "Cell_Type_Distribution": {
+        "Neoplastic (Tumor)": {
+            "Count": 76,
+            "Percentage": 92.68,
+            "Color_Hex": "#2ECC71"
+        },
+        "Inflammatory (TILs)": {
+            "Count": 4,
+            "Percentage": 4.88,
+            "Color_Hex": "#E74C3C"
+        },
+        "Connective (Stromal CAF)": {
+            "Count": 1,
+            "Percentage": 1.22,
+            "Color_Hex": "#3498DB"
+        },
+        "Dead / Necrotic": {
+            "Count": 1,
+            "Percentage": 1.22,
+            "Color_Hex": "#95A5A6"
+        },
+        "Non-Neoplastic Epithelial": {
+            "Count": 0,
+            "Percentage": 0.0,
+            "Color_Hex": "#F39C12"
+        }
+    },
+    "TME_Biomarkers": {
+        "Neoplastic_Tumor_Cells": 76,
+        "Stromal_CAFs": 1,
+        "Tumor_Infiltrating_Lymphocytes_TILs": 4,
+        "Dead_Cells": 1,
+        "Stromal_to_Tumor_Ratio_STR": 0.013,
+        "TIL_to_Tumor_Ratio": 0.0526
+    },
+    "Output_Artifacts": {
+        "Side_By_Side_Comparison": "c:\\Users\\sshau\\Documents\\TNBC\\output\\hovernet_test\\tmp_hovernet_side_by_side.png",
+        "Marked_Overlay_Tile": "c:\\Users\\sshau\\Documents\\TNBC\\output\\hovernet_test\\tmp_hovernet_marked_cells.png"
+    }
+}
