@@ -1,15 +1,26 @@
-
-data/
-.vscode/
+# Development & Virtual Environments
 .venv/
+.vscode/
 __pycache__/
-tests/
+*.pyc
+
+# Local Data & Scratch
+data/
 mock_output/
 mock_data/
 mock_cohort_extraction/
 scratch/
-.DS_Store
+tools/
+tests/
 
+# System & Secrets
+.DS_Store
 .env
 
-tools/
+# Generated Output / Cache Directories
+output/patches_2000/
+output/wsi/
+output/models/
+output/standardized_db/
+output/cohort_extraction/
+output/results/

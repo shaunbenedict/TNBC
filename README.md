@@ -3,7 +3,6 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-ee4c2c.svg)](https://pytorch.org/)
 [![TIAToolbox](https://img.shields.io/badge/TIAToolbox-Computational%20Pathology-brightgreen.svg)](https://tia-toolbox.dcs.warwick.ac.uk/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 > An end-to-end computational pathology and multimodal bioinformatics framework integrating gigapixel Whole Slide Images (WSI), deep nuclear phenotyping, spatial graph topologies, pathology foundation models, and transcriptomics to decipher the tumor microenvironment (TME) and evaluate *sFRP4* as a spatial biomarker of immune exclusion in Triple-Negative Breast Cancer.
 
