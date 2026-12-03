@@ -36,7 +36,10 @@ Phase 3 serves as the **multimodal integrative nexus** of the entire Triple-Nega
 * Bulk RNA-Seq homogenizes millions of cells into an average transcript abundance value. A patient with high *sFRP4* expression could, in theory, simply have high tumor stromal infiltration or a higher proportion of non-malignant fibroblasts.
 * However, our central hypothesis posits that *sFRP4* is not merely an inert bystander marker of stroma quantity, but a functional driver of an **immune-excluding myofibroblastic CAF architecture**.
 * By bridging bulk transcriptomics with cellular spatial coordinates, Phase 3 tests whether higher *sFRP4* transcription correlates specifically with the **spatial arrangement** of the microenvironment:
-  $$\text{Hypothesis: } \uparrow sFRP4 \implies \uparrow \text{STR} \land \uparrow \text{Immune Exclusion Index } (\text{sTIL/iTIL}) \land \uparrow \text{TIL Exclusion Distance } (\bar{D}_{\text{excl}}) \land \uparrow \text{CAF Barrier Density}$$
+
+  $$
+  \text{Hypothesis: } \uparrow sFRP4 \implies \uparrow \text{STR} \land \uparrow \text{Immune Exclusion Index } (\text{sTIL/iTIL}) \land \uparrow \text{TIL Exclusion Distance } (\bar{D}_{\text{excl}}) \land \uparrow \text{CAF Barrier Density}
+  $$
 
 ### B. Why Dual Tracks: Interpretable Spatial Regression (Track A) vs. Deep Foundation MIL (Track B)?
 1. **Track A (Biological Interpretability)**:
@@ -57,17 +60,32 @@ Let $\mathbf{y} \in \mathbb{R}^M$ represent continuous *sFRP4* mRNA expression (
 Let $\mathbf{X} \in \mathbb{R}^{M \times P}$ represent the standardized design matrix of $P$ extracted spatial TME metrics (STR, sTIL/iTIL ratio, exclusion distance, CAF barrier density, Delaunay edge fractions, graph barrier index).
 
 #### A. Spearman Rank Correlation:
-$$r_s = 1 - \frac{6 \sum_{k=1}^M d_k^2}{M(M^2 - 1)}$$
+
+$$
+r_s = 1 - \frac{6 \sum_{k=1}^M d_k^2}{M(M^2 - 1)}
+$$
+
 Where $d_k = \text{rank}(y_k) - \text{rank}(x_{k, j})$. Significance is evaluated with a two-tailed Student's $t$-test:
-$$t = r_s \sqrt{\frac{M - 2}{1 - r_s^2}} \sim t_{M-2}$$
+
+$$
+t = r_s \sqrt{\frac{M - 2}{1 - r_s^2}} \sim t_{M-2}
+$$
+
 $p$-values are adjusted across all biomarkers using Benjamini-Hochberg False Discovery Rate (FDR).
 
 #### B. Elastic Net Regularized Spatial Regression:
-$$\hat{\boldsymbol{\beta}} = \arg\min_{\boldsymbol{\beta}} \left\{ \frac{1}{2M} \|\mathbf{y} - \mathbf{X}\boldsymbol{\beta}\|_2^2 + \lambda \left( \alpha \|\boldsymbol{\beta}\|_1 + \frac{1 - \alpha}{2} \|\boldsymbol{\beta}\|_2^2 \right) \right\}$$
+
+$$
+\hat{\boldsymbol{\beta}} = \arg\min_{\boldsymbol{\beta}} \left\{ \frac{1}{2M} \|\mathbf{y} - \mathbf{X}\boldsymbol{\beta}\|_2^2 + \lambda \left( \alpha \|\boldsymbol{\beta}\|_1 + \frac{1 - \alpha}{2} \|\boldsymbol{\beta}\|_2^2 \right) \right\}
+$$
+
 * $\alpha \in [0, 1]$ balances the $\ell_1$ penalty (feature selection / sparsity) and the $\ell_2$ penalty (grouping of collinear spatial metrics, such as STR and CAF barrier density).
 * Hyperparameters $\lambda$ and $\alpha$ are tuned via 5-fold cross-validation.
 * The out-of-fold coefficient of determination ($R^2$) quantifies the percentage of *sFRP4* expression variance explained exclusively by spatial histology architecture:
-  $$R^2 = 1 - \frac{\sum_{k=1}^M (y_k - \hat{y}_k)^2}{\sum_{k=1}^M (y_k - \bar{y})^2}$$
+
+  $$
+  R^2 = 1 - \frac{\sum_{k=1}^M (y_k - \hat{y}_k)^2}{\sum_{k=1}^M (y_k - \bar{y})^2}
+  $$
 
 ---
 
@@ -76,7 +94,11 @@ Each Whole Slide Image is represented as a bag $\mathcal{B}_k = \{\mathbf{h}_1, 
 
 #### A. Gated Attention Mechanism (Ilse et al., 2018):
 To handle complex non-linear patch importance while remaining invariant to permutation and variable bag sizes ($N_k$):
-$$\mathbf{a}_i = \frac{\exp\left( \mathbf{w}^T \left( \tanh(\mathbf{V} \mathbf{h}_i^T) \odot \text{sigmoid}(\mathbf{U} \mathbf{h}_i^T) \right) \right)}{\sum_{j=1}^{N_k} \exp\left( \mathbf{w}^T \left( \tanh(\mathbf{V} \mathbf{h}_j^T) \odot \text{sigmoid}(\mathbf{U} \mathbf{h}_j^T) \right) \right)}$$
+
+$$
+\mathbf{a}_i = \frac{\exp\left( \mathbf{w}^T \left( \tanh(\mathbf{V} \mathbf{h}_i^T) \odot \text{sigmoid}(\mathbf{U} \mathbf{h}_i^T) \right) \right)}{\sum_{j=1}^{N_k} \exp\left( \mathbf{w}^T \left( \tanh(\mathbf{V} \mathbf{h}_j^T) \odot \text{sigmoid}(\mathbf{U} \mathbf{h}_j^T) \right) \right)}
+$$
+
 Where:
 * $\mathbf{V} \in \mathbb{R}^{L \times D}$ and $\mathbf{U} \in \mathbb{R}^{L \times D}$ are learnable projection matrices ($L = 256$, $D = 1024$).
 * $\mathbf{w} \in \mathbb{R}^{L \times 1}$ is a learnable attention projection vector.
@@ -85,17 +107,34 @@ Where:
 
 #### B. Slide Representation & Dual Prediction Heads:
 The aggregated slide representation vector $\mathbf{h}_{\text{slide}} \in \mathbb{R}^D$ is computed as the attention-weighted sum:
-$$\mathbf{h}_{\text{slide}} = \sum_{i=1}^{N_k} a_i \mathbf{h}_i$$
+
+$$
+\mathbf{h}_{\text{slide}} = \sum_{i=1}^{N_k} a_i \mathbf{h}_i
+$$
 
 1. **Continuous Regression Head**:
-   $$\hat{y}_{\text{slide}} = \mathbf{w}_{\text{reg}}^T \mathbf{h}_{\text{slide}} + b_{\text{reg}}$$
+
+   $$
+   \hat{y}_{\text{slide}} = \mathbf{w}_{\text{reg}}^T \mathbf{h}_{\text{slide}} + b_{\text{reg}}
+   $$
+
    Optimized with **Smooth L1 Loss** (Huber Loss, $\delta = 1.0$) for outlier robustness:
-   $$\mathcal{L}_{\text{reg}}(y, \hat{y}) = \begin{cases} 0.5 (y - \hat{y})^2 & \text{if } |y - \hat{y}| < 1 \\ |y - \hat{y}| - 0.5 & \text{otherwise} \end{cases}$$
+
+   $$
+   \mathcal{L}_{\text{reg}}(y, \hat{y}) = \begin{cases} 0.5 (y - \hat{y})^2 & \text{if } |y - \hat{y}| < 1 \\ |y - \hat{y}| - 0.5 & \text{otherwise} \end{cases}
+   $$
 
 2. **Tertile Classification Head (High vs. Low *sFRP4*)**:
-   $$\hat{\mathbf{p}} = \text{softmax}\left( \mathbf{W}_{\text{cls}} \mathbf{h}_{\text{slide}} + \mathbf{b}_{\text{cls}} \right)$$
+
+   $$
+   \hat{\mathbf{p}} = \text{softmax}\left( \mathbf{W}_{\text{cls}} \mathbf{h}_{\text{slide}} + \mathbf{b}_{\text{cls}} \right)
+   $$
+
    Optimized with **Negative Log-Likelihood / Cross-Entropy Loss**:
-   $$\mathcal{L}_{\text{cls}}(y, \hat{\mathbf{p}}) = - \sum_{c \in \{0, 1\}} \mathbb{I}(y = c) \log \hat{p}_c$$
+
+   $$
+   \mathcal{L}_{\text{cls}}(y, \hat{\mathbf{p}}) = - \sum_{c \in \{0, 1\}} \mathbb{I}(y = c) \log \hat{p}_c
+   $$
 
 ---
 

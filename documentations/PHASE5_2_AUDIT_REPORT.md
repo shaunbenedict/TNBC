@@ -101,7 +101,11 @@ All 7 spatial features in [phase2_wsi_processor.py](file:///c:/Users/sshau/Docum
 
 ### 4. Resampling Stability Implementation & Discrepancy
 - **Code Audit**: In [phase5_heterogeneity_validator.py:270-292](file:///c:/Users/sshau/Documents/TNBC/src/phase5_heterogeneity_validator.py#L270-L292), 1,000 bootstrap iterations (subsampling 80% without replacement) construct a co-clustering consensus matrix $M_{ij}$. Patient stability is computed as:
-  $$\text{Stability}_i = \frac{1}{|C(i)| - 1} \sum_{j \in C(i), j \neq i} M_{ij}$$
+
+  $$
+  \text{Stability}_i = \frac{1}{|C(i)| - 1} \sum_{j \in C(i), j \neq i} M_{ij}
+  $$
+
 - **Discrepancy**: `PHASE5_EXPLANATION.md` claims stability is measured as a **pairwise Jaccard similarity across partitions**. The code actually calculates the **mean peer consensus co-clustering probability**.
 - **Numerical Verification**: The reported stability of **0.8385** reproduces exactly from the consensus matrix peer co-clustering formula (Cluster 1: 0.8398, Cluster 2: 0.8524, Cluster 3: 0.8262). The algorithm is robust, but documentation must accurately name the metric.
 

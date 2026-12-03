@@ -29,7 +29,10 @@ To ensure defense-grade statistical and biological rigor, the entire Phase 4 pip
 In computational pathology, treating thousands of tiles from a single patient as independent statistical observations ($N_{\text{tiles}}$) artificially inflates sample size, destroys degrees of freedom, and generates spuriously tiny $p$-values. 
 
 Here, patch-level cellular fractions were aggregated **within each independent patient** into high-attention hotspot means ($\bar{f}_{p, \text{high}}$) and low-attention baseline means ($\bar{f}_{p, \text{low}}$). Statistical significance was evaluated using a **two-sided Paired Wilcoxon Signed-Rank Test** across $N=107$ independent patients, paired Student's $t$-test, and a **Hierarchical Linear Mixed-Effects Model**:
-$$\text{fraction}_{i, p} = \beta_0 + \beta_1 \cdot \text{is\_high\_attention}_{i, p} + u_p + \epsilon_{i, p}, \quad u_p \sim \mathcal{N}(0, \sigma_u^2)$$
+
+$$
+\text{fraction}_{i, p} = \beta_0 + \beta_1 \cdot \text{is\_high\_attention}_{i, p} + u_p + \epsilon_{i, p}, \quad u_p \sim \mathcal{N}(0, \sigma_u^2)
+$$
 
 ### B. Cellular Composition Audit Table
 *Data Source: `output/phase4_niche_evaluation/niche_enrichment_analysis.csv`*

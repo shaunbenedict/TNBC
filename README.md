@@ -120,8 +120,12 @@ From the spatial networks, we extract interpretable, mathematically rigorous tum
 * **Dual-Track Modeling**:
   * **Track A (Interpretable Spatial Regression)**: Spearman rank correlation and Elastic Net regularized regression to identify which spatial TME metrics (e.g., CAF barrier density, TIL exclusion distance) predict *sFRP4* levels.
   * **Track B (Weakly-Supervised Attention-MIL)**: Bag-level Multiple Instance Learning (Attention-MIL / CLAM) where slide-level *sFRP4* status trains patch attention weights:
-    $$a_i = \frac{\exp\left(\mathbf{w}^T \left(\tanh(\mathbf{V}\mathbf{h}_i^T) \odot \text{sigm}(\mathbf{U}\mathbf{h}_i^T)\right)\right)}{\sum_{j=1}^N \exp\left(\mathbf{w}^T \left(\tanh(\mathbf{V}\mathbf{h}_j^T) \odot \text{sigm}(\mathbf{U}\mathbf{h}_j^T)\right)\right)}$$
-  * Continuous prediction is complemented by tertile classification (Top 33% *sFRP4*^High vs. Bottom 33% *sFRP4*^Low), avoiding noisy median-split boundaries.
+
+    $$
+    a_i = \frac{\exp\left(\mathbf{w}^T \left(\tanh(\mathbf{V}\mathbf{h}_i^T) \odot \text{sigm}(\mathbf{U}\mathbf{h}_i^T)\right)\right)}{\sum_{j=1}^N \exp\left(\mathbf{w}^T \left(\tanh(\mathbf{V}\mathbf{h}_j^T) \odot \text{sigm}(\mathbf{U}\mathbf{h}_j^T)\right)\right)}
+    $$
+
+  * Continuous prediction is complemented by tertile classification (Top 33% *sFRP4*<sup>High</sup> vs. Bottom 33% *sFRP4*<sup>Low</sup>), avoiding noisy median-split boundaries.
 * *Active Research Focus*: Cross-attention multimodal fusion transformers fusing graph topological descriptors and ViT architectural embeddings into a unified patient representation.
 
 ### 9. Spatial Biomarkers, Attention Heatmaps & Signature Tilings
@@ -136,9 +140,9 @@ From the spatial networks, we extract interpretable, mathematically rigorous tum
 * Independent external validation on the **METABRIC TNBC cohort** ($n = 673$ patients with mature long-term clinical follow-up >10–15 years).
 * **Multimodal Consensus Clustering**:
   * Discover recurrent TNBC microenvironment subtypes:
-    1. *sFRP4*^High Desmoplastic-Excluded (Dense CAF encapsulation, excluded TILs, aggressive).
-    2. *sFRP4*^Low Immunogenic-Inflamed (High iTILs, minimal stroma, favorable prognosis).
-    3. *sFRP4*^Low Proliferative Basal (High mitotic rate, epithelial sheets).
+    1. *sFRP4*<sup>High</sup> Desmoplastic-Excluded (Dense CAF encapsulation, excluded TILs, aggressive).
+    2. *sFRP4*<sup>Low</sup> Immunogenic-Inflamed (High iTILs, minimal stroma, favorable prognosis).
+    3. *sFRP4*<sup>Low</sup> Proliferative Basal (High mitotic rate, epithelial sheets).
 * **Survival Modeling**:
   * Kaplan-Meier survival curves with log-rank testing for Overall Survival (OS) and Relapse-Free Survival (RFS).
   * Multivariate Cox Proportional Hazards regression adjusting for clinical confounders (Age, Nottingham Prognostic Index [NPI], tumor size, and nodal status).

@@ -76,7 +76,11 @@
    * **Track B: Attention-Based Multiple Instance Learning (Attention-MIL / CLAM)**:
      * Treat each patient slide as a "bag" containing $N$ patch embeddings $\mathbf{h}_i \in \mathbb{R}^D$.
      * Learn instance attention weights:
-       $$a_i = \frac{\exp\left(\mathbf{w}^T \left(\tanh(\mathbf{V}\mathbf{h}_i^T) \odot \text{sigm}(\mathbf{U}\mathbf{h}_i^T)\right)\right)}{\sum_{j=1}^N \exp\left(\mathbf{w}^T \left(\tanh(\mathbf{V}\mathbf{h}_j^T) \odot \text{sigm}(\mathbf{U}\mathbf{h}_j^T)\right)\right)}$$
+
+       $$
+       a_i = \frac{\exp\left(\mathbf{w}^T \left(\tanh(\mathbf{V}\mathbf{h}_i^T) \odot \text{sigm}(\mathbf{U}\mathbf{h}_i^T)\right)\right)}{\sum_{j=1}^N \exp\left(\mathbf{w}^T \left(\tanh(\mathbf{V}\mathbf{h}_j^T) \odot \text{sigm}(\mathbf{U}\mathbf{h}_j^T)\right)\right)}
+       $$
+
      * The slide representation is the attention-weighted aggregate $\mathbf{h}_{\text{slide}} = \sum_{i=1}^N a_i \mathbf{h}_i$, which predicts *sFRP4* status.
 
 #### Defense Questions & Exact Answers:

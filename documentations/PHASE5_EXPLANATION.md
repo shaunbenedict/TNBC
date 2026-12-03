@@ -168,8 +168,15 @@ To prevent circularity, we formulate a completely independent spatial taxonomy c
   * Connectivity matrix $\mathbf{I}^{(b)}_{ij} = 1$ if patients $i$ and $j$ co-cluster; perturbation matrix $\mathbf{M}^{(b)}_{ij} = 1$ if both sampled.
   * Consensus index: $\mathcal{M}(i, j) = \frac{\sum_b I_{ij}^{(b)}}{\sum_b M_{ij}^{(b)}} \in [0, 1]$.
   * **Patient Assignment Stability**: Measured by mean consensus-matrix peer co-clustering probability across cluster peers:
-    $$\text{Stability}_i = \frac{1}{|C(i)| - 1} \sum_{j \in C(i), j \neq i} \mathcal{M}(i, j)$$
-    $$\text{Stability}_{\text{patient}} = \frac{1}{M} \sum_{i=1}^M \text{Stability}_i = \mathbf{0.8385}$$
+
+    $$
+    \text{Stability}_i = \frac{1}{|C(i)| - 1} \sum_{j \in C(i), j \neq i} \mathcal{M}(i, j)
+    $$
+
+    $$
+    \text{Stability}_{\text{patient}} = \frac{1}{M} \sum_{i=1}^M \text{Stability}_i = \mathbf{0.8385}
+    $$
+
   * Average spatial silhouette score = $\mathbf{0.3283}$.
 
 ---
@@ -194,11 +201,23 @@ We benchmark three distinct classifier architectures within repeated stratified 
 
 1. **Shrunken Nearest Centroid (PAM Formulation)**:
    Centroid for gene $g$ in class $k$ shrunken toward overall mean by soft-thresholding $\Delta$:
-   $$d_{gk}^* = \text{sign}(d_{gk}) \cdot \max(|d_{gk}| - \Delta, 0)$$
+
+   $$
+   d_{gk}^* = \text{sign}(d_{gk}) \cdot \max(|d_{gk}| - \Delta, 0)
+   $$
+
    Posterior class probabilities:
-   $$P(C_k | \mathbf{z}) = \frac{\exp\left( \frac{1}{2} \delta_k(\mathbf{z}) \right)}{\sum_{j=1}^K \exp\left( \frac{1}{2} \delta_j(\mathbf{z}) \right)}$$
+
+   $$
+   P(C_k | \mathbf{z}) = \frac{\exp\left( \frac{1}{2} \delta_k(\mathbf{z}) \right)}{\sum_{j=1}^K \exp\left( \frac{1}{2} \delta_j(\mathbf{z}) \right)}
+   $$
+
 2. **Regularized Multinomial Logistic Regression (Elastic Net)**:
-   $$P(Y_p = k | \mathbf{z}_p) = \frac{\exp(\mathbf{w}_k^T \mathbf{z}_p + b_k)}{\sum_{j=1}^K \exp(\mathbf{w}_j^T \mathbf{z}_p + b_j)}$$
+
+   $$
+   P(Y_p = k | \mathbf{z}_p) = \frac{\exp(\mathbf{w}_k^T \mathbf{z}_p + b_k)}{\sum_{j=1}^K \exp(\mathbf{w}_j^T \mathbf{z}_p + b_j)}
+   $$
+
    Optimized with $\ell_1 / \ell_2$ penalty to enforce sparsity across the 35 curated TME panel genes.
 3. **Majority-Class Null Baseline**:
    Assigns all held-out patients to the most prevalent training class, providing an empirical lower bound for expected performance.
@@ -276,7 +295,10 @@ To ensure findings are robust and not artifacts of filtering, every survival ana
 
 #### C. Multivariable Cox Proportional Hazards Confounding Control
 To test whether candidate phenotypes carry independent prognostic weight beyond standard clinical variables, we model hazard rates adjusting for Nottingham Prognostic Index (NPI), lymph node status, patient age, and chemotherapy:
-$$h(t | \mathbf{x}) = h_0(t) \exp\left( \beta_1 x_{\text{C1\_Desmo}} + \beta_2 x_{\text{NPI}} + \beta_3 x_{\text{Nodes}} + \beta_4 x_{\text{Age}\ge 50} + \beta_5 x_{\text{Chemo}} \right)$$
+
+$$
+h(t | \mathbf{x}) = h_0(t) \exp\left( \beta_1 x_{\text{C1\_Desmo}} + \beta_2 x_{\text{NPI}} + \beta_3 x_{\text{Nodes}} + \beta_4 x_{\text{Age}\ge 50} + \beta_5 x_{\text{Chemo}} \right)
+$$
 
 * **Model Results (`output/phase5_validation/tables/multivariable_cox_models.csv`)**:
   * **Surrogate C1 Desmoplastic Phenotype**: $\text{aHR} = \mathbf{1.205}$ ($95\%$ CI: $[0.856, 1.697]$, Wald $z = 1.068$, **$p = 0.2854$**; univariable reported $\text{aHR} = 1.172$, $95\%$ CI: $[0.811, 1.694]$, $p = 0.3989$). **Independent prognostic effect is NOT established**.

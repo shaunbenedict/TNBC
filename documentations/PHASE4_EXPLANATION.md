@@ -71,7 +71,11 @@ output/phase4_niche_evaluation/ (Heatmaps, Tables & Deliverables)
 * While classical oncology viewed *sFRP4* primarily as an epithelial tumor suppressor, single-cell RNA sequencing (scRNA-Seq) demonstrates that in aggressive breast carcinomas, *sFRP4* is almost exclusively synthesized by **activated myofibroblastic Cancer-Associated Fibroblasts (myCAFs)**.
 * myCAFs deposit abundant fibrillar collagen (Collagen I and III), crosslink extracellular matrix (ECM) proteins via lysyl oxidase (LOX), and generate physical tissue tension through $\alpha$-smooth muscle actin (*ACTA2*).
 * **The Spatial Exclusion Hypothesis**:
-  $$\text{Elevated } sFRP4 \implies \text{Activated myCAFs} \implies \text{Dense Collagen Sheath} \implies \text{Mechanical Exclusion of Cytotoxic T Cells}$$
+
+  $$
+  \text{Elevated } sFRP4 \implies \text{Activated myCAFs} \implies \text{Dense Collagen Sheath} \implies \text{Mechanical Exclusion of Cytotoxic T Cells}
+  $$
+
 * Phase 4 directly tests this hypothesis by mapping whether high-attention regions coincide with the invasive tumor margin where fibroblasts form dense cellular cuffs around malignant nests.
 
 ---
@@ -81,17 +85,27 @@ output/phase4_niche_evaluation/ (Heatmaps, Tables & Deliverables)
 ### 1. Spatial Continuous Heatmap Reconstruction
 
 For a slide $\mathcal{S}$, let $\mathcal{P} = \{(\mathbf{c}_1, a_1), (\mathbf{c}_2, a_2), \dots, (\mathbf{c}_N, a_N)\}$ denote the set of $N$ extracted patches, where $\mathbf{c}_i = (x_i, y_i) \in \mathbb{R}^2$ represents the patch centroid coordinates in baseline level-0 pixels, and $a_i \in [0, 1]$ represents the normalized Gated Attention weight:
-$$\sum_{i=1}^N a_i = 1$$
+
+$$
+\sum_{i=1}^N a_i = 1
+$$
 
 To reconstruct a continuous spatial intensity field $I(x, y)$ that accounts for patch overlap and biological smoothing across tissue:
 
 #### A. Spatial Normalization & Min-Max Rescaling:
 Because $\sum a_i = 1$, the raw magnitude of $a_i$ depends inversely on bag size $N$. We compute the within-slide percentile rank $\tilde{a}_i$:
-$$\tilde{a}_i = \frac{\text{rank}(a_i) - 1}{N - 1} \in [0, 1]$$
+
+$$
+\tilde{a}_i = \frac{\text{rank}(a_i) - 1}{N - 1} \in [0, 1]
+$$
 
 #### B. 2D Gaussian Kernel Smoothing:
 The continuous heatmap intensity at any tissue coordinate $\mathbf{x} = (x, y)$ is formulated as a kernel density weighted interpolation:
-$$I(\mathbf{x}) = \frac{\sum_{i=1}^N \tilde{a}_i \cdot \exp\left( - \frac{\|\mathbf{x} - \mathbf{c}_i\|_2^2}{2 \sigma^2} \right)}{\sum_{i=1}^N \exp\left( - \frac{\|\mathbf{x} - \mathbf{c}_i\|_2^2}{2 \sigma^2} \right)}$$
+
+$$
+I(\mathbf{x}) = \frac{\sum_{i=1}^N \tilde{a}_i \cdot \exp\left( - \frac{\|\mathbf{x} - \mathbf{c}_i\|_2^2}{2 \sigma^2} \right)}{\sum_{i=1}^N \exp\left( - \frac{\|\mathbf{x} - \mathbf{c}_i\|_2^2}{2 \sigma^2} \right)}
+$$
+
 Where:
 * $\sigma$ is the spatial bandwidth parameter, set proportional to half the patch stride ($256$ pixels at $20\times$ magnification, corresponding to $128\,\mu\text{m}$).
 * The resulting field $I(\mathbf{x}) \in [0, 1]$ is rendered through the `jet` or `plasma` colormap and alpha-blended ($\alpha = 0.55$) onto the downsampled diagnostic whole slide image.
@@ -102,7 +116,11 @@ Where:
 
 To test whether high-attention tiles selectively capture the stromal microenvironment while strictly avoiding pseudoreplication:
 * **Within-Slide Attention Ranking**: Raw attention weights $a_i$ sum to 1 over bag size $N_s$ and cannot be compared directly across slides of varying tile counts. We rank attention weights within each slide:
-  $$\tilde{a}_i = \frac{\text{rank}(a_i) - 1}{N_s - 1} \in [0, 1]$$
+
+  $$
+  \tilde{a}_i = \frac{\text{rank}(a_i) - 1}{N_s - 1} \in [0, 1]
+  $$
+
 * **High-Attention Hotspots**: Tiles with maximal within-slide attention rank.
 * **Low-Attention Baselines**: Tiles with minimal within-slide attention rank.
 
@@ -113,12 +131,23 @@ HoVer-Net PanNuke class 2 corresponds to generic Connective / Stromal tissue (fi
 Thousands of patches from one slide are not independent patients. To eliminate tile-level pseudoreplication:
 1. We compute patient-level mean cellular fractions in high-attention tiles ($\bar{f}_{p, \mathcal{H}}$) and low-attention tiles ($\bar{f}_{p, \mathcal{L}}$).
 2. We evaluate statistical significance across $N = 107$ independent paired patients using a **two-sided Paired Wilcoxon Signed-Rank Test**:
-   $$W = \sum_{p=1}^N \text{sgn}(\bar{f}_{p, \mathcal{H}} - \bar{f}_{p, \mathcal{L}}) \cdot \text{Rank}(|\bar{f}_{p, \mathcal{H}} - \bar{f}_{p, \mathcal{L}}|)$$
+
+   $$
+   W = \sum_{p=1}^N \text{sgn}(\bar{f}_{p, \mathcal{H}} - \bar{f}_{p, \mathcal{L}}) \cdot \text{Rank}(|\bar{f}_{p, \mathcal{H}} - \bar{f}_{p, \mathcal{L}}|)
+   $$
+
 3. We fit a **Hierarchical Linear Mixed-Effects Model (`MixedLM`)** directly modeling patches nested within patients:
-   $$f_{i, p, \text{Stroma}} = \beta_0 + \beta_1 \cdot \mathbb{I}(\text{is\_high\_attention}_{i, p}) + u_p + \epsilon_{i, p}, \quad u_p \sim \mathcal{N}(0, \sigma_u^2)$$
+
+   $$
+   f_{i, p, \text{Stroma}} = \beta_0 + \beta_1 \cdot \mathbb{I}(\text{is\_high\_attention}_{i, p}) + u_p + \epsilon_{i, p}, \quad u_p \sim \mathcal{N}(0, \sigma_u^2)
+   $$
+
    Where $\beta_1$ quantifies the fixed effect of attention tier on stromal fraction, and $u_p$ accounts for patient-level random intercepts.
 4. Fold Enrichment Ratio (FER) and paired Cohen's $d_z$:
-   $$\text{FER}_{\text{Stroma}} = \frac{\frac{1}{N}\sum_{p} \bar{f}_{p, \mathcal{H}, \text{Stroma}}}{\frac{1}{N}\sum_{p} \bar{f}_{p, \mathcal{L}, \text{Stroma}}}, \quad d_z = \frac{\bar{\Delta}_{\text{Stroma}}}{s_{\Delta}}$$
+
+   $$
+   \text{FER}_{\text{Stroma}} = \frac{\frac{1}{N}\sum_{p} \bar{f}_{p, \mathcal{H}, \text{Stroma}}}{\frac{1}{N}\sum_{p} \bar{f}_{p, \mathcal{L}, \text{Stroma}}}, \quad d_z = \frac{\bar{\Delta}_{\text{Stroma}}}{s_{\Delta}}
+   $$
 
 ---
 
@@ -127,11 +156,19 @@ Thousands of patches from one slide are not independent patients. To eliminate t
 To identify higher-order cellular microenvironments without forcing heuristic preset rules:
 1. **Physical Micrometre Coordinate Transform**:
    Using validated slide resolution $\text{MPP}_X$, convert all cell centroids into physical coordinates:
-   $$x_{\mu\text{m}} = x_{\text{level0}} \times \text{MPP}_X, \quad y_{\mu\text{m}} = y_{\text{level0}} \times \text{MPP}_X$$
+
+   $$
+   x_{\mu\text{m}} = x_{\text{level0}} \times \text{MPP}_X, \quad y_{\mu\text{m}} = y_{\text{level0}} \times \text{MPP}_X
+   $$
+
 2. **Local Microenvironment Graph Spheres**:
    For each cell $c$, construct a spatial $k$-nearest neighbor sphere ($k=30$ neighbors) using a $k$-d tree in micrometres.
    Compute composition vector $\mathbf{v}_c \in [0, 1]^5$:
-   $$\mathbf{v}_c = \left[ p_{\text{Tumor}}, p_{\text{TIL}}, p_{\text{Stroma}}, p_{\text{Dead}}, p_{\text{Epi}} \right]$$
+
+   $$
+   \mathbf{v}_c = \left[ p_{\text{Tumor}}, p_{\text{TIL}}, p_{\text{Stroma}}, p_{\text{Dead}}, p_{\text{Epi}} \right]
+   $$
+
 3. **Standardization & Empirical Clustering**:
    Standardize composition vectors across all $94,379$ cellular microenvironments ($\mathbf{z}_c = \frac{\mathbf{v}_c - \boldsymbol{\mu}}{\boldsymbol{\sigma}}$).
    Fit unsupervised Mini-Batch $k$-Means ($K=4$, random seed 42) to discover recurrent niches from the data.
@@ -154,11 +191,18 @@ Using TCGA-BRCA bulk RNA-Seq:
 * **Stromal Score**: Quantifies the presence of stromal cells based on an enrichment score across 141 stromal genes.
 * **Immune Score**: Quantifies the presence of infiltrating immune cells based on 141 immune genes.
 * **ESTIMATE Score**: Combined score negatively correlated with tumor purity:
-  $$\text{Tumor Purity} = \cos(0.6049872018 + 0.0001462884 \times \text{ESTIMATE Score})$$
+
+  $$
+  \text{Tumor Purity} = \cos(0.6049872018 + 0.0001462884 \times \text{ESTIMATE Score})
+  $$
 
 #### B. Single-Sample Gene Set Scoring (Mean $z$-Score):
 For a gene signature $\mathcal{G} = \{g_1, g_2, \dots, g_G\}$ (e.g., CAF Activation or TGF-$\beta$ signaling):
-$$S_{\mathcal{G}, p} = \frac{1}{G} \sum_{g \in \mathcal{G}} z_{g, p}$$
+
+$$
+S_{\mathcal{G}, p} = \frac{1}{G} \sum_{g \in \mathcal{G}} z_{g, p}
+$$
+
 Where $z_{g, p} = \frac{y_{g, p} - \mu_g}{\sigma_g}$ is the cross-patient standardized expression of gene $g$.
 
 Key Curated Signatures:

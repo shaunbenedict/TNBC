@@ -36,7 +36,10 @@ In aggressive TNBC, clinical response to immune checkpoint inhibition (e.g., ant
 Secreted Frizzled-Related Protein 4 (*sFRP4*) is a Wnt antagonist predominantly secreted by **Cancer-Associated Fibroblasts (CAFs)** undergoing myofibroblastic activation. Activated CAFs deposit dense type I collagen, fibronectin, and cross-linked extracellular matrix (ECM). 
 
 Phase 2 is specifically designed to quantify this **physical CAF shield**:
-$$\text{Hypothesis: High } sFRP4 \iff \text{Dense Peritumoral CAF Cuffs} \iff \text{High sTIL/iTIL Ratio} \iff \text{High TIL Exclusion Distance}$$
+
+$$
+\text{Hypothesis: High } sFRP4 \iff \text{Dense Peritumoral CAF Cuffs} \iff \text{High sTIL/iTIL Ratio} \iff \text{High TIL Exclusion Distance}
+$$
 
 ```mermaid
 graph LR
@@ -69,38 +72,75 @@ Let each whole slide image contain $N$ segmented cells $\mathcal{C} = \{c_1, c_2
 
 ### 1. Stromal-to-Tumor Ratio (STR)
 Quantifies the global expansion of the desmoplastic compartment:
-$$\text{STR} = \frac{N_{\text{Stroma}}}{N_{\text{Tumor}} + N_{\text{Stroma}}}$$
+
+$$
+\text{STR} = \frac{N_{\text{Stroma}}}{N_{\text{Tumor}} + N_{\text{Stroma}}}
+$$
+
 Where $N_{\text{Stroma}} = \sum_{i=1}^N \mathbb{I}(y_i = \text{Stroma})$ and $N_{\text{Tumor}} = \sum_{i=1}^N \mathbb{I}(y_i = \text{Tumor})$.
 
 ### 2. Intratumoral vs. Stromal TIL Compartmentalization
 Let $\mathcal{T}_{\text{nests}} \subset \mathbb{R}^2$ define the spatial domain occupied by epithelial tumor nests (computed via alpha-shapes $\alpha \approx 30\,\mu\text{m}$ or convex hull clustering of tumor cell coordinates):
 * **Intratumoral TILs (iTILs)**:
-  $$\mathcal{C}_{\text{iTIL}} = \{c_i \mid y_i = \text{TIL} \land \mathbf{x}_i \in \mathcal{T}_{\text{nests}}\}$$
+
+  $$
+  \mathcal{C}_{\text{iTIL}} = \{c_i \mid y_i = \text{TIL} \land \mathbf{x}_i \in \mathcal{T}_{\text{nests}}\}
+  $$
+
 * **Stromal TILs (sTILs)**:
-  $$\mathcal{C}_{\text{sTIL}} = \{c_i \mid y_i = \text{TIL} \land \mathbf{x}_i \notin \mathcal{T}_{\text{nests}}\}$$
+
+  $$
+  \mathcal{C}_{\text{sTIL}} = \{c_i \mid y_i = \text{TIL} \land \mathbf{x}_i \notin \mathcal{T}_{\text{nests}}\}
+  $$
+
 * **Immune Exclusion Index (sTIL/iTIL Ratio)**:
-  $$\mathcal{R}_{\text{exclusion}} = \frac{|\mathcal{C}_{\text{sTIL}}|}{|\mathcal{C}_{\text{iTIL}}| + \epsilon}$$
+
+  $$
+  \mathcal{R}_{\text{exclusion}} = \frac{|\mathcal{C}_{\text{sTIL}}|}{|\mathcal{C}_{\text{iTIL}}| + \epsilon}
+  $$
+
   *(A high ratio indicates severe stromal trapping / immune exclusion).*
 
 ### 3. Minimum Euclidean TIL Exclusion Distance
 For each lymphocyte $c_t \in \mathcal{C}_{\text{TIL}}$, its distance to the closest neoplastic cell is:
-$$d_{\text{min}}(c_t) = \min_{c_k \in \mathcal{C}_{\text{Tumor}}} \|\mathbf{x}_t - \mathbf{x}_k\|_2$$
+
+$$
+d_{\text{min}}(c_t) = \min_{c_k \in \mathcal{C}_{\text{Tumor}}} \|\mathbf{x}_t - \mathbf{x}_k\|_2
+$$
+
 The slide-level **Mean Exclusion Distance** is:
-$$\bar{D}_{\text{exclusion}} = \frac{1}{|\mathcal{C}_{\text{sTIL}}|} \sum_{c_t \in \mathcal{C}_{\text{sTIL}}} d_{\text{min}}(c_t)$$
+
+$$
+\bar{D}_{\text{exclusion}} = \frac{1}{|\mathcal{C}_{\text{sTIL}}|} \sum_{c_t \in \mathcal{C}_{\text{sTIL}}} d_{\text{min}}(c_t)
+$$
 
 ### 4. Peritumoral CAF Barrier Density
 Defining the invasive boundary zone $\mathcal{B}_{\delta}$ as the stromal strip within distance $\delta = 50\,\mu\text{m}$ from the nearest tumor cell:
-$$\mathcal{B}_{\delta} = \{\mathbf{x} \in \mathbb{R}^2 \mid 0 < \min_{c_k \in \mathcal{C}_{\text{Tumor}}} \|\mathbf{x} - \mathbf{x}_k\|_2 \le \delta\}$$
+
+$$
+\mathcal{B}_{\delta} = \{\mathbf{x} \in \mathbb{R}^2 \mid 0 < \min_{c_k \in \mathcal{C}_{\text{Tumor}}} \|\mathbf{x} - \mathbf{x}_k\|_2 \le \delta\}
+$$
+
 The **Peritumoral CAF Barrier Density** is:
-$$\rho_{\text{CAF}}^{\text{barrier}} = \frac{|\{c_i \mid y_i = \text{Stroma} \land \mathbf{x}_i \in \mathcal{B}_{\delta}\}|}{\text{Area}(\mathcal{B}_{\delta})}$$
+
+$$
+\rho_{\text{CAF}}^{\text{barrier}} = \frac{|\{c_i \mid y_i = \text{Stroma} \land \mathbf{x}_i \in \mathcal{B}_{\delta}\}|}{\text{Area}(\mathcal{B}_{\delta})}
+$$
 
 ### 5. Spatial Graph Network Topologies
 We construct a cell contact network $G = (V, E)$ where nodes $V = \mathcal{C}$:
 * **Delaunay Triangulation Graph**: Connects nearest spatial neighbors without intersecting edges, mirroring physiological cell packing.
 * **$k$-Nearest Neighbor Graph ($k = 8$)**: Models local signaling neighborhoods.
 * **Cross-Phenotype Edge Fractions**:
-  $$\text{Edge}_{\text{Stroma-TIL}} = \frac{|\{(u, v) \in E \mid (y_u = \text{Stroma} \land y_v = \text{TIL})\}|}{|E|}$$
-  $$\text{Edge}_{\text{Tumor-TIL}} = \frac{|\{(u, v) \in E \mid (y_u = \text{Tumor} \land y_v = \text{TIL})\}|}{|E|}$$
+
+  $$
+  \text{Edge}_{\text{Stroma-TIL}} = \frac{|\{(u, v) \in E \mid (y_u = \text{Stroma} \land y_v = \text{TIL})\}|}{|E|}
+  $$
+
+  $$
+  \text{Edge}_{\text{Tumor-TIL}} = \frac{|\{(u, v) \in E \mid (y_u = \text{Tumor} \land y_v = \text{TIL})\}|}{|E|}
+  $$
+
   *Under an immune-excluded barrier, $\text{Edge}_{\text{Stroma-TIL}} \gg \text{Edge}_{\text{Tumor-TIL}}$.*
 
 ---
